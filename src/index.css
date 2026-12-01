@@ -1,0 +1,580 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --font-display: 'Barlow Condensed', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --tex-iron: url('./assets/images/iron_metal_tex_1795766703157.jpg');
+    --tex-gold: url('./assets/images/iron_btn_gold_1795766835393.jpg');
+    --skin-steel-9slice: url('./assets/images/ui_btn_steel_9slice_1796002858473.jpg');
+    --skin-gold-9slice: url('./assets/images/ui_btn_gold_9slice_1796002861037.jpg');
+    --skin-gauge-9slice: url('./assets/images/ui_gauge_slot_9slice_1796002861004.jpg');
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: #06090c;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Embossed forged cast-steel title lettering */
+.iron-title-text {
+  background: linear-gradient(180deg, #fff8eb 0%, #d2d8dc 36%, #8d8479 62%, #e6943a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #070a0c) drop-shadow(0 5px 8px rgba(0, 0, 0, 0.9));
+}
+
+.comic-text-stroke {
+  text-shadow:
+    -1.5px -1.5px 0 #070a0c,
+    1.5px -1.5px 0 #070a0c,
+    -1.5px 1.5px 0 #070a0c,
+    1.5px 1.5px 0 #070a0c,
+    0 2.5px 0 #070a0c;
+}
+
+/* Outer physical drop-shadow for real transparent hand-painted UI plate sprites */
+.iron-plate-shadow {
+  filter: drop-shadow(0 4px 0 rgba(5, 8, 11, 0.95)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.78));
+}
+
+.iron-plate-shadow-sm {
+  filter: drop-shadow(0 3px 0 rgba(5, 8, 11, 0.95)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.74));
+}
+
+/* Real 9-Slice Hand-Painted Heavy Cast-Iron Panel (Cards & Modals) */
+.comic-panel {
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-steel-9slice);
+  border-image-slice: 27% 16% fill;
+  border-image-width: 15px 17px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 5px 0 rgba(5, 8, 11, 0.92)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.74));
+}
+
+/* Real 9-Slice Recessed Cast-Iron + Tarnished Brass Armored Frame */
+.comic-panel-brass {
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-gauge-9slice);
+  border-image-slice: 22% 13% fill;
+  border-image-width: 13px 14px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 5px 0 rgba(5, 8, 11, 0.94)) drop-shadow(0 12px 24px rgba(0, 0, 0, 0.78));
+}
+
+/* Real 9-Slice Hand-Painted Forged Iron × Molten-Brass Primary CTA Button */
+.comic-btn-hazard {
+  position: relative;
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-gold-9slice);
+  border-image-slice: 26% 16% fill;
+  border-image-width: 11px 13px;
+  border-image-repeat: stretch;
+  color: #1a0c03;
+  text-shadow: 0 1px 0 rgba(255, 240, 184, 0.82);
+  filter: drop-shadow(0 4px 0 rgba(5, 8, 11, 0.96)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.68));
+  transition: transform 85ms cubic-bezier(0.16, 1, 0.3, 1), filter 100ms ease;
+}
+
+.comic-btn-hazard:hover:not(:disabled) {
+  filter: brightness(1.1) drop-shadow(0 4px 0 rgba(5, 8, 11, 0.96)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.72));
+}
+
+.comic-btn-hazard:active:not(:disabled) {
+  transform: translateY(2.5px);
+  filter: brightness(0.92) drop-shadow(0 1.5px 0 rgba(5, 8, 11, 0.96));
+}
+
+/* Real 9-Slice Hand-Painted Forged Cast-Iron Secondary Button */
+.comic-btn-steel {
+  position: relative;
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-steel-9slice);
+  border-image-slice: 27% 16% fill;
+  border-image-width: 10px 12px;
+  border-image-repeat: stretch;
+  color: #f4eee2;
+  text-shadow: 0 1.5px 1px #06090b;
+  filter: drop-shadow(0 3.5px 0 rgba(5, 8, 11, 0.95)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.62));
+  transition: transform 85ms cubic-bezier(0.16, 1, 0.3, 1), filter 100ms ease;
+}
+
+.comic-btn-steel:hover:not(:disabled) {
+  filter: brightness(1.14) drop-shadow(0 3.5px 0 rgba(5, 8, 11, 0.95)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.68));
+}
+
+.comic-btn-steel:active:not(:disabled) {
+  transform: translateY(2px);
+  filter: brightness(0.9) drop-shadow(0 1px 0 rgba(5, 8, 11, 0.95));
+}
+
+/* Real 9-Slice Forged Iron Frame × Oxidized Signal-Emerald Active Deployed Button */
+.comic-btn-deployed {
+  position: relative;
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-steel-9slice);
+  border-image-slice: 27% 16% fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
+  color: #ecfdf5;
+  text-shadow: 0 1.5px 1px #04120a;
+  filter: drop-shadow(0 3.5px 0 rgba(5, 8, 11, 0.96))
+    drop-shadow(0 6px 12px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 8px rgba(74, 222, 128, 0.26));
+  transition: transform 85ms cubic-bezier(0.16, 1, 0.3, 1), filter 100ms ease;
+}
+
+.comic-btn-deployed::before {
+  content: '';
+  position: absolute;
+  inset: 3px 4px;
+  border-radius: 2px;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(104, 196, 113, 0.86) 0%,
+      rgba(38, 116, 62, 0.9) 48%,
+      rgba(16, 60, 32, 0.96) 100%
+    ),
+    var(--tex-iron);
+  background-size: auto, 120px 120px;
+  background-blend-mode: overlay;
+  box-shadow:
+    inset 0 1.5px 0 rgba(220, 252, 231, 0.58),
+    inset 0 -2px 0 rgba(4, 22, 11, 0.92),
+    inset 0 0 0 1px rgba(134, 239, 172, 0.34);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.comic-btn-deployed:hover:not(:disabled) {
+  filter: brightness(1.1) drop-shadow(0 3.5px 0 rgba(5, 8, 11, 0.96))
+    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.72))
+    drop-shadow(0 0 10px rgba(74, 222, 128, 0.38));
+}
+
+.comic-btn-deployed:active:not(:disabled) {
+  transform: translateY(2px);
+  filter: brightness(0.92) drop-shadow(0 1px 0 rgba(5, 8, 11, 0.96));
+}
+
+/* Real 9-Slice Forged Iron Outer Frame (Unchanged) × Rarity-Tinted Brushed Inner Plate */
+.comic-card-selected {
+  position: relative;
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-steel-9slice);
+  border-image-slice: 27% 16% fill;
+  border-image-width: 10px 12px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 3.5px 0 rgba(5, 8, 11, 0.96))
+    drop-shadow(0 7px 14px rgba(0, 0, 0, 0.72))
+    drop-shadow(0 0 9px var(--sel-glow, rgba(203, 213, 225, 0.3)));
+  transition: transform 85ms cubic-bezier(0.16, 1, 0.3, 1), filter 100ms ease;
+}
+
+.comic-card-selected::before {
+  content: '';
+  position: absolute;
+  inset: 4px 5px;
+  border-radius: 2px;
+  background-image: var(--sel-grad), var(--tex-iron);
+  background-size: auto, 120px 120px;
+  background-blend-mode: overlay;
+  box-shadow:
+    inset 0 1.5px 0 var(--sel-rim-top, rgba(241, 245, 249, 0.65)),
+    inset 0 -2px 0 var(--sel-rim-bot, rgba(15, 23, 32, 0.92)),
+    inset 0 0 0 1px var(--sel-rim-ring, rgba(226, 232, 240, 0.36));
+  pointer-events: none;
+  z-index: 0;
+}
+
+.comic-card-selected:hover:not(:disabled) {
+  filter: brightness(1.09) drop-shadow(0 3.5px 0 rgba(5, 8, 11, 0.96))
+    drop-shadow(0 8px 16px rgba(0, 0, 0, 0.76))
+    drop-shadow(0 0 11px var(--sel-glow, rgba(203, 213, 225, 0.38)));
+}
+
+.comic-card-selected:active:not(:disabled) {
+  transform: translateY(2px);
+  filter: brightness(0.92) drop-shadow(0 1px 0 rgba(5, 8, 11, 0.96));
+}
+
+/* Common — Brushed Forged Silver / Bright Gunmetal */
+.comic-card-selected-common {
+  --sel-grad: linear-gradient(
+    180deg,
+    rgba(190, 206, 220, 0.88) 0%,
+    rgba(108, 124, 140, 0.92) 48%,
+    rgba(50, 62, 74, 0.96) 100%
+  );
+  --sel-rim-top: rgba(248, 250, 252, 0.72);
+  --sel-rim-bot: rgba(15, 23, 32, 0.92);
+  --sel-rim-ring: rgba(226, 232, 240, 0.42);
+  --sel-glow: rgba(203, 213, 225, 0.32);
+}
+
+/* Rare — Tempered Cobalt Blue */
+.comic-card-selected-rare {
+  --sel-grad: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0.86) 0%,
+    rgba(3, 105, 161, 0.92) 48%,
+    rgba(10, 42, 78, 0.96) 100%
+  );
+  --sel-rim-top: rgba(186, 230, 253, 0.68);
+  --sel-rim-bot: rgba(5, 22, 46, 0.94);
+  --sel-rim-ring: rgba(125, 211, 252, 0.44);
+  --sel-glow: rgba(56, 189, 248, 0.36);
+}
+
+/* Epic — Warp Amethyst Violet */
+.comic-card-selected-epic {
+  --sel-grad: linear-gradient(
+    180deg,
+    rgba(192, 132, 252, 0.86) 0%,
+    rgba(107, 33, 168, 0.92) 48%,
+    rgba(46, 16, 84, 0.96) 100%
+  );
+  --sel-rim-top: rgba(243, 232, 255, 0.64);
+  --sel-rim-bot: rgba(24, 6, 48, 0.94);
+  --sel-rim-ring: rgba(216, 180, 254, 0.44);
+  --sel-glow: rgba(192, 132, 252, 0.38);
+}
+
+/* Legendary — Molten Furnace Gold */
+.comic-card-selected-legendary {
+  --sel-grad: linear-gradient(
+    180deg,
+    rgba(252, 211, 77, 0.9) 0%,
+    rgba(180, 102, 14, 0.93) 48%,
+    rgba(88, 40, 6, 0.96) 100%
+  );
+  --sel-rim-top: rgba(254, 249, 195, 0.76);
+  --sel-rim-bot: rgba(42, 16, 2, 0.94);
+  --sel-rim-ring: rgba(253, 224, 71, 0.5);
+  --sel-glow: rgba(251, 191, 36, 0.42);
+}
+
+/* Real 9-Slice Forged Iron × Recessed Dark-Emerald Stamped Completed Button */
+.comic-btn-stamped {
+  position: relative;
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-steel-9slice);
+  border-image-slice: 27% 16% fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
+  color: #86efac;
+  text-shadow: 0 1px 1px #04120a;
+  filter: brightness(0.88) drop-shadow(0 2px 0 rgba(5, 8, 11, 0.94));
+}
+
+.comic-btn-stamped::before {
+  content: '';
+  position: absolute;
+  inset: 3px 4px;
+  border-radius: 2px;
+  background-image:
+    linear-gradient(180deg, rgba(16, 48, 30, 0.92) 0%, rgba(10, 30, 19, 0.96) 100%),
+    var(--tex-iron);
+  background-size: auto, 120px 120px;
+  background-blend-mode: overlay;
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(74, 222, 128, 0.24);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Real 9-Slice Weathered Cold-Iron Recessed Disabled / Unavailable Button */
+.comic-btn-locked {
+  position: relative;
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-steel-9slice);
+  border-image-slice: 27% 16% fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
+  color: #94a3b8;
+  text-shadow: 0 1px 1px #05080a;
+  filter: grayscale(0.45) brightness(0.68) drop-shadow(0 2px 0 rgba(5, 8, 11, 0.9));
+}
+
+.comic-btn-locked::before {
+  content: '';
+  position: absolute;
+  inset: 3px 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(14, 20, 24, 0.72) 0%, rgba(8, 12, 16, 0.85) 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.iron-chamfer {
+  border-radius: 4px;
+}
+
+.iron-chamfer-sm {
+  border-radius: 3px;
+}
+
+/* Real 9-Slice Recessed Cast-Iron & Tarnished-Brass Resource Gauge */
+.game-gauge {
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 1px;
+  border-image-source: var(--skin-gauge-9slice);
+  border-image-slice: 22% 13% fill;
+  border-image-width: 7px 8px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 2px 0 rgba(5, 8, 11, 0.92));
+}
+
+/* Slim-Bezel 9-Slice Forged Iron & Brass Lobby Shortcut Medallion */
+.lobby-shortcut-badge {
+  position: relative;
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 1px;
+  border-image-source: var(--skin-gauge-9slice);
+  border-image-slice: 20% 13% fill;
+  border-image-width: 5.5px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 2.5px 0 rgba(5, 8, 11, 0.94)) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.68));
+  transition: transform 85ms cubic-bezier(0.16, 1, 0.3, 1), filter 100ms ease;
+}
+
+.lobby-shortcut-badge::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 2px;
+  background: radial-gradient(
+    circle at 50% 35%,
+    rgba(255, 224, 150, 0.14) 0%,
+    rgba(18, 26, 33, 0.42) 65%,
+    rgba(6, 10, 14, 0.68) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 232, 174, 0.22);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lobby-shortcut-badge:hover {
+  filter: brightness(1.16) drop-shadow(0 2.5px 0 rgba(5, 8, 11, 0.94))
+    drop-shadow(0 6px 12px rgba(0, 0, 0, 0.72));
+}
+
+.lobby-shortcut-badge:active {
+  transform: translateY(1.5px);
+  filter: brightness(0.92) drop-shadow(0 1px 0 rgba(5, 8, 11, 0.94));
+}
+
+/* Heavy Scratched-Iron Bar (Top Header / Bottom Nav / Battle HUD Rail) */
+.iron-bar-rail {
+  background-image:
+    linear-gradient(180deg, rgba(84, 96, 104, 0.44) 0%, rgba(28, 35, 40, 0.62) 48%, rgba(10, 14, 18, 0.88) 100%),
+    var(--tex-iron);
+  background-size: auto, 210px 210px;
+  box-shadow:
+    inset 0 2px 0 rgba(226, 236, 242, 0.38),
+    inset 0 -2.5px 0 rgba(5, 8, 10, 0.94),
+    0 5px 16px rgba(0, 0, 0, 0.8);
+}
+
+/* Heavy Riveted Brass Boiler Console (Battle Gold Bar & War Clock Housing) */
+.iron-brass-console {
+  background-color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image-source: var(--skin-gold-9slice);
+  border-image-slice: 26% 16% fill;
+  border-image-width: 11px 13px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 4px 0 rgba(5, 8, 11, 0.96)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.78));
+}
+
+/* Circular Forged Brass War Clock Dial (Preserves round silhouette!) */
+.iron-clock-dial {
+  background-image:
+    radial-gradient(circle at 32% 28%, rgba(255, 244, 192, 0.42) 0%, rgba(168, 112, 32, 0.25) 45%, rgba(36, 18, 4, 0.82) 100%),
+    var(--tex-gold);
+  background-size: cover;
+  border: 3px solid #070a0c;
+  box-shadow:
+    inset 0 0 0 2.5px #d9ae55,
+    inset 0 3px 0 rgba(255, 246, 204, 0.68),
+    inset 0 -3px 0 rgba(42, 20, 4, 0.9),
+    0 5px 0 #070a0c,
+    0 10px 18px rgba(0, 0, 0, 0.85);
+}
+
+.halftone-bg {
+  background-image: radial-gradient(rgba(9, 13, 15, 0.42) 1.2px, transparent 1.2px);
+  background-size: 6px 6px;
+}
+
+.safe-pt {
+  padding-top: max(10px, var(--safe-top));
+}
+
+.safe-pb {
+  padding-bottom: max(12px, var(--safe-bottom));
+}
+
+@keyframes podSlam {
+  0% {
+    transform: translateY(-48px) scale(0.86);
+    opacity: 0;
+  }
+  65% {
+    transform: translateY(4px) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-pod-slam {
+  animation: podSlam 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Multi-Layer Box-Shadow Depth-Map Shell separating the Unit Icon from the Iron Card */
+.unit-icon-depth-shell {
+  box-shadow:
+    0 1px 0 rgba(4, 6, 8, 0.98),
+    0 3.5px 0 #05080a,
+    0 7px 10px -1px rgba(0, 0, 0, 0.9),
+    0 12px 20px -2px rgba(0, 0, 0, 0.74),
+    0 0 14px var(--unit-core-halo, transparent),
+    inset 0 0 0 1.5px rgba(255, 245, 214, 0.24);
+}
+
+/* Multi-layered Depth-Map Shadow Relief for Inset Unit Portrait */
+.unit-icon-depth {
+  box-shadow:
+    0 3.5px 5px rgba(2, 4, 7, 0.96),
+    0 1.5px 2px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(255, 246, 220, 0.24);
+}
+
+/* Subtle Reactor Core Pulse for High-Rarity Units (Epic / Legendary) */
+@keyframes coreBreathe {
+  0%,
+  100% {
+    opacity: 0.58;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.98;
+    transform: scale(1.08);
+  }
+}
+
+.unit-core-pulse {
+  animation: coreBreathe 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Marquee Roulette Step-Light States (8-Slot Forged Wheel) */
+.wheel-slot-active {
+  transform: scale(1.04) translateY(-1.5px);
+  filter: brightness(1.22) drop-shadow(0 0 10px rgba(250, 204, 21, 0.78));
+  z-index: 15;
+}
+
+.wheel-slot-trail {
+  filter: brightness(1.08) drop-shadow(0 0 5px rgba(251, 191, 36, 0.36));
+  z-index: 10;
+}
+
+@keyframes wheelWinFlash {
+  0%,
+  100% {
+    filter: brightness(1.28) drop-shadow(0 0 14px rgba(250, 204, 21, 0.92));
+    transform: scale(1.05) translateY(-1.5px);
+  }
+  50% {
+    filter: brightness(1.02) drop-shadow(0 0 4px rgba(250, 204, 21, 0.45));
+    transform: scale(1.01);
+  }
+}
+
+.wheel-slot-winner {
+  animation: wheelWinFlash 300ms ease-in-out 3;
+  filter: brightness(1.22) drop-shadow(0 0 12px rgba(250, 204, 21, 0.85));
+  transform: scale(1.04) translateY(-1.5px);
+  z-index: 20;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pod-slam,
+  .unit-core-pulse,
+  .wheel-slot-winner {
+    animation: none;
+  }
+}
+
+/* Isolate live battle HUD overlays from 60fps canvas & avoid expensive stacked CSS filter passes */
+.battle-hud-fast {
+  contain: layout style;
+}
+
+.battle-hud-fast .comic-panel,
+.battle-hud-fast .iron-brass-console,
+.battle-hud-fast .game-gauge,
+.battle-hud-fast .iron-plate-shadow-sm {
+  filter: none;
+  box-shadow: 0 3px 0 rgba(5, 8, 11, 0.9), 0 6px 12px rgba(0, 0, 0, 0.55);
+}
+
+.battle-hud-fast svg {
+  filter: none;
+}
+
+

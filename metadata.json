@@ -1,0 +1,6 @@
+{
+  "name": "Hex Crown",
+  "description": "Portrait hexagonal tile-flip real-time strategy game — Step 1 Proposal & 6-Style Art Direction Pitch Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

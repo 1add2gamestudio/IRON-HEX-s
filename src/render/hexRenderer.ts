@@ -1,0 +1,674 @@
+import type { HexTile, MapTopology, TileIntent } from '../types/game';
+import { DIESEL_PALETTE } from './palette';
+import { spriteAtlas, type TextureKey } from './spriteAtlas';
+
+export interface CameraTransform {
+  centerX: number;
+  centerY: number;
+  scale: number;
+}
+
+const patternCache = new Map<TextureKey, CanvasPattern>();
+const HEX_UNIT_VERTS: ReadonlyArray<{ x: number; y: number }> = Array.from({ length: 6 }, (_, i) => {
+  const ang = (Math.PI / 180) * (60 * i - 30);
+  return { x: Math.cos(ang), y: Math.sin(ang) };
+});
+
+export function worldToScreen(wx: number, wy: number, cam: CameraTransform): { sx: number; sy: number } {
+  return {
+    sx: cam.centerX + wx * cam.scale,
+    sy: cam.centerY + wy * cam.scale * 0.87,
+  };
+}
+
+export function screenToWorld(sx: number, sy: number, cam: CameraTransform): { wx: number; wy: number } {
+  return {
+    wx: (sx - cam.centerX) / cam.scale,
+    wy: (sy - cam.centerY) / (cam.scale * 0.87),
+  };
+}
+
+export function traceHexPath(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number
+): void {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const px = cx + rx * HEX_UNIT_VERTS[i].x;
+    const py = cy + ry * HEX_UNIT_VERTS[i].y;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function getScaledPattern(ctx: CanvasRenderingContext2D, key: TextureKey, scale: number): CanvasPattern | null {
+  let pat = patternCache.get(key);
+  if (!pat) {
+    const img = spriteAtlas.getTexture(key);
+    if (!img || !img.complete || img.naturalWidth === 0) return null;
+    const created = ctx.createPattern(img, 'repeat');
+    if (!created) return null;
+    patternCache.set(key, created);
+    pat = created;
+  }
+  if (typeof DOMMatrix !== 'undefined' && pat.setTransform) {
+    pat.setTransform(new DOMMatrix().scale(scale, scale));
+  }
+  return pat;
+}
+
+/**
+ * Renders the static architectural deck of a single hex tile (cliffs, armor plate texture,
+ * bevel, rivets, ink border). Baked into an offscreen board layer and only re-rendered on
+ * state changes or during an active flip-bounce animation.
+ */
+export function drawHexTileBase(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  cam: CameraTransform,
+  withBounce = false,
+  topology: MapTopology = 'rustwater'
+): void {
+  const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
+  const rx = cam.scale * 0.985;
+  const ry = cam.scale * 0.865;
+  const depth = cam.scale * 0.42;
+  const bounce = withBounce && tile.flipAnim < 1 ? Math.sin(tile.flipAnim * Math.PI) * 0.16 : 0;
+
+  ctx.save();
+  ctx.translate(sx, sy);
+  if (bounce !== 0) ctx.scale(1, 1 + bounce);
+
+  // Preserve strict Red (enemy) / Green (player) base decks while giving each zone distinct neutral iron/basalt/dreadnought hulls
+  const unrevLit =
+    topology === 'slag_atoll'
+      ? '#4A3936'
+      : topology === 'dreadnought_citadel'
+        ? '#394659'
+        : topology === 'twin_gantry'
+          ? '#384B59'
+          : '#3E4850';
+  const unrevDark =
+    topology === 'slag_atoll'
+      ? '#261816'
+      : topology === 'dreadnought_citadel'
+        ? '#1A2230'
+        : topology === 'twin_gantry'
+          ? '#1A2733'
+          : '#1E252B';
+
+  const litSide = !tile.revealed
+    ? unrevLit
+    : tile.owner === 'player'
+      ? '#446141'
+      : '#853920';
+  const darkSide = !tile.revealed
+    ? unrevDark
+    : tile.owner === 'player'
+      ? '#243925'
+      : '#4C1B0D';
+
+  const v0 = { x: rx * HEX_UNIT_VERTS[0].x, y: ry * HEX_UNIT_VERTS[0].y };
+  const v1 = { x: rx * HEX_UNIT_VERTS[1].x, y: ry * HEX_UNIT_VERTS[1].y };
+  const v2 = { x: rx * HEX_UNIT_VERTS[2].x, y: ry * HEX_UNIT_VERTS[2].y };
+  const v3 = { x: rx * HEX_UNIT_VERTS[3].x, y: ry * HEX_UNIT_VERTS[3].y };
+  drawCliffWall(ctx, v0, v1, depth, darkSide);
+  drawCliffWall(ctx, v2, v3, depth, litSide);
+  drawCliffWall(ctx, v1, v2, depth, litSide);
+
+  // Armor plate top clipped with painted metal texture
+  ctx.save();
+  traceHexPath(ctx, 0, 0, rx, ry);
+  ctx.clip();
+
+  const texKey: TextureKey = !tile.revealed
+    ? 'metal'
+    : tile.owner === 'player'
+      ? 'hex_player'
+      : 'hex_enemy';
+  const texScale = !tile.revealed ? 0.24 : 0.19;
+  const pattern = getScaledPattern(ctx, texKey, texScale);
+
+  if (pattern) {
+    const ox = (tile.q * 47 + tile.r * 29) % 120;
+    const oy = (tile.r * 53 - tile.q * 19) % 120;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.fillStyle = pattern;
+    ctx.fillRect(-rx - ox - 4, -ry - oy - 4, rx * 2 + 8, ry * 2 + 8);
+    ctx.restore();
+
+    const wash = ctx.createLinearGradient(-rx, -ry, rx, ry);
+    if (!tile.revealed) {
+      if (topology === 'slag_atoll') {
+        wash.addColorStop(0, 'rgba(186, 108, 72, 0.26)');
+        wash.addColorStop(1, 'rgba(26, 10, 8, 0.52)');
+      } else if (topology === 'dreadnought_citadel') {
+        wash.addColorStop(0, 'rgba(130, 168, 212, 0.24)');
+        wash.addColorStop(1, 'rgba(10, 16, 28, 0.5)');
+      } else if (topology === 'twin_gantry') {
+        wash.addColorStop(0, 'rgba(120, 174, 206, 0.22)');
+        wash.addColorStop(1, 'rgba(8, 18, 28, 0.48)');
+      } else {
+        wash.addColorStop(0, 'rgba(130, 146, 158, 0.2)');
+        wash.addColorStop(1, 'rgba(10, 15, 19, 0.45)');
+      }
+    } else if (tile.owner === 'player') {
+      wash.addColorStop(0, 'rgba(162, 218, 138, 0.16)');
+      wash.addColorStop(0.6, 'rgba(56, 98, 54, 0.12)');
+      wash.addColorStop(1, 'rgba(14, 28, 18, 0.34)');
+    } else {
+      wash.addColorStop(0, 'rgba(255, 168, 92, 0.16)');
+      wash.addColorStop(0.55, 'rgba(166, 54, 22, 0.18)');
+      wash.addColorStop(1, 'rgba(38, 10, 6, 0.36)');
+    }
+    ctx.fillStyle = wash;
+    ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+  } else {
+    ctx.fillStyle = !tile.revealed ? unrevLit : tile.owner === 'player' ? '#587A52' : '#A64622';
+    ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+  }
+
+  // Raised inner steel bevel rim
+  traceHexPath(ctx, 0, 0, rx * 0.88, ry * 0.88);
+  ctx.strokeStyle = tile.revealed
+    ? tile.owner === 'player'
+      ? 'rgba(196, 240, 178, 0.38)'
+      : 'rgba(255, 184, 112, 0.42)'
+    : 'rgba(196, 208, 216, 0.26)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Corner iron bolts
+  drawHexCornerRivets(ctx, rx * 0.74, ry * 0.74);
+
+  ctx.restore();
+
+  // Bold hand-inked outer hex silhouette
+  traceHexPath(ctx, 0, 0, rx, ry);
+  ctx.strokeStyle = DIESEL_PALETTE.ink;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Bakes the unrevealed '?' medallion OR priced building emblem (Barracks / Turret / Gold Mine) + Gold cost
+ * directly into the offscreen scene canvas so 45–55 static tiles cost ZERO draw calls at 60fps.
+ */
+export function drawBakedUnrevealedEmblem(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  cam: CameraTransform,
+  canFlip: boolean
+): void {
+  if (tile.revealed) return;
+  const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
+  ctx.save();
+  ctx.translate(sx, sy);
+  drawUnrevealedEmblem(ctx, tile, cam.scale, canFlip);
+  ctx.restore();
+}
+
+/**
+ * Ultra-lightweight per-frame dynamic overlay for a hex tile:
+ * - Capture shockwave ring (only while paintAnim < 1)
+ * - Pulsing brass target border (only for the 2–6 currently flippable tiles)
+ */
+export function drawHexTileDynamic(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  cam: CameraTransform,
+  time: number,
+  canFlip: boolean,
+  isTutorialTarget: boolean
+): void {
+  const needsShockwave = tile.paintAnim < 1;
+  const needsPulseBorder = !tile.revealed && canFlip;
+  if (!needsShockwave && !needsPulseBorder) return;
+
+  const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
+  const rx = cam.scale * 0.985;
+  const ry = cam.scale * 0.865;
+
+  if (needsShockwave) {
+    const scaleF = 0.35 + tile.paintAnim * 0.65;
+    traceHexPath(ctx, sx, sy, rx * scaleF, ry * scaleF);
+    ctx.strokeStyle = `rgba(250, 208, 44, ${(1 - tile.paintAnim) * 0.95})`;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+  }
+
+  if (needsPulseBorder) {
+    const pulse = 0.52 + 0.48 * Math.sin(time * 5.2 + tile.q);
+    traceHexPath(ctx, sx, sy, rx * 0.92, ry * 0.92);
+    ctx.strokeStyle = isTutorialTarget
+      ? `rgba(254, 240, 138, ${0.75 + pulse * 0.25})`
+      : `rgba(250, 208, 44, ${0.42 + pulse * 0.5})`;
+    ctx.lineWidth = isTutorialTarget ? 3.5 : 2.3;
+    ctx.stroke();
+  }
+}
+
+function drawCliffWall(
+  ctx: CanvasRenderingContext2D,
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  depth: number,
+  color: string
+): void {
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.lineTo(p2.x, p2.y + depth);
+  ctx.lineTo(p1.x, p1.y + depth);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  const midX = (p1.x + p2.x) * 0.5;
+  const midY = (p1.y + p2.y) * 0.5;
+  ctx.strokeStyle = 'rgba(6, 10, 12, 0.52)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(midX, midY + 1);
+  ctx.lineTo(midX, midY + depth - 1);
+  ctx.moveTo(p1.x, p1.y + depth * 0.55);
+  ctx.lineTo(p2.x, p2.y + depth * 0.55);
+  ctx.stroke();
+
+  ctx.strokeStyle = DIESEL_PALETTE.ink;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.lineTo(p2.x, p2.y + depth);
+  ctx.lineTo(p1.x, p1.y + depth);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+function drawHexCornerRivets(ctx: CanvasRenderingContext2D, rx: number, ry: number): void {
+  ctx.fillStyle = '#090D10';
+  for (let i = 0; i < 6; i++) {
+    const vx = rx * HEX_UNIT_VERTS[i].x;
+    const vy = ry * HEX_UNIT_VERTS[i].y;
+    ctx.beginPath();
+    ctx.arc(vx, vy, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBuildingIntentGlyph(
+  ctx: CanvasRenderingContext2D,
+  intent: Exclude<TileIntent, 'mystery'>,
+  cy: number,
+  r: number,
+  fgColor: string,
+  accentColor: string
+): void {
+  ctx.save();
+  ctx.translate(0, cy);
+  ctx.strokeStyle = DIESEL_PALETTE.ink;
+  ctx.fillStyle = fgColor;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (intent === 'barracks') {
+    // Selected C1: Armored Spartan/Soldier Helmet with Twin Crossed Spears
+    // 1. Crossed Spear Shafts
+    ctx.strokeStyle = DIESEL_PALETTE.ink;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.88, r * 0.78);
+    ctx.lineTo(r * 0.68, -r * 0.56);
+    ctx.moveTo(r * 0.88, r * 0.78);
+    ctx.lineTo(-r * 0.68, -r * 0.56);
+    ctx.stroke();
+
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 2. Twin Diamond Spearheads (top-left & top-right)
+    const drawSpearTip = (dir: -1 | 1) => {
+      ctx.save();
+      ctx.translate(dir * r * 0.72, -r * 0.6);
+      ctx.rotate(dir * 0.72);
+      ctx.fillStyle = fgColor;
+      ctx.strokeStyle = DIESEL_PALETTE.ink;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.42);
+      ctx.lineTo(r * 0.22, 0.05 * r);
+      ctx.lineTo(0, r * 0.22);
+      ctx.lineTo(-r * 0.22, 0.05 * r);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawSpearTip(-1);
+    drawSpearTip(1);
+
+    // 3. Top Helmet Crest Plume
+    ctx.fillStyle = accentColor;
+    ctx.strokeStyle = DIESEL_PALETTE.ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.16, -r * 0.62);
+    ctx.lineTo(-r * 0.22, -r * 0.96);
+    ctx.lineTo(0, -r * 1.08);
+    ctx.lineTo(r * 0.22, -r * 0.96);
+    ctx.lineTo(r * 0.16, -r * 0.62);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 4. Sculpted Helmet Dome & Cheek Guards
+    ctx.fillStyle = accentColor;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.56, -r * 0.12);
+    ctx.arc(0, -r * 0.14, r * 0.56, Math.PI, 0, false);
+    ctx.lineTo(r * 0.52, r * 0.58);
+    ctx.lineTo(r * 0.2, r * 0.74);
+    ctx.lineTo(r * 0.14, r * 0.26);
+    ctx.lineTo(0, r * 0.16);
+    ctx.lineTo(-r * 0.14, r * 0.26);
+    ctx.lineTo(-r * 0.2, r * 0.74);
+    ctx.lineTo(-r * 0.52, r * 0.58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 5. Crisp Dark T-Visor Cutout
+    ctx.fillStyle = DIESEL_PALETTE.ink;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.34, -r * 0.12);
+    ctx.lineTo(0, -r * 0.22);
+    ctx.lineTo(r * 0.34, -r * 0.12);
+    ctx.lineTo(r * 0.3, r * 0.08);
+    ctx.lineTo(r * 0.1, r * 0.08);
+    ctx.lineTo(r * 0.1, r * 0.56);
+    ctx.lineTo(-r * 0.1, r * 0.56);
+    ctx.lineTo(-r * 0.1, r * 0.08);
+    ctx.lineTo(-r * 0.3, r * 0.08);
+    ctx.closePath();
+    ctx.fill();
+  } else if (intent === 'tower') {
+    // Selected A2: Angled Twin-Barrel Armored Gun Turret Dome
+    ctx.strokeStyle = DIESEL_PALETTE.ink;
+    ctx.lineWidth = 1.6;
+
+    // 1. Twin Parallel Angled Cannon Barrels pointing up-right
+    const drawBarrel = (ox: number, oy: number) => {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(-0.68);
+      ctx.fillStyle = accentColor;
+      ctx.beginPath();
+      ctx.rect(0, -r * 0.13, r * 0.88, r * 0.26);
+      ctx.fill();
+      ctx.stroke();
+      // Muzzle brake cap
+      ctx.fillStyle = fgColor;
+      ctx.beginPath();
+      ctx.rect(r * 0.72, -r * 0.17, r * 0.24, r * 0.34);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawBarrel(-r * 0.04, -r * 0.28);
+    drawBarrel(r * 0.14, -r * 0.06);
+
+    // 2. Rounded Armored Gun Cupola Dome
+    ctx.fillStyle = accentColor;
+    ctx.beginPath();
+    ctx.arc(-r * 0.16, r * 0.34, r * 0.62, Math.PI, 0, false);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bright front armor highlight wedge
+    ctx.fillStyle = fgColor;
+    ctx.beginPath();
+    ctx.arc(-r * 0.16, r * 0.34, r * 0.62, -Math.PI * 0.34, 0, false);
+    ctx.lineTo(-r * 0.02, r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 3. Flat Heavy Base Plinth
+    ctx.fillStyle = fgColor;
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.9, r * 0.26, r * 1.62, r * 0.3, r * 0.1);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Selected Gold Mine A: Faceted gold ore boulder cluster with embedded steel miner's pickaxe
+    ctx.strokeStyle = DIESEL_PALETTE.ink;
+    ctx.lineWidth = 1.6;
+
+    // 1. Main Faceted Gold Ore Mound
+    ctx.fillStyle = accentColor;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.88, r * 0.54);
+    ctx.lineTo(-r * 0.68, -r * 0.28);
+    ctx.lineTo(-r * 0.14, -r * 0.58);
+    ctx.lineTo(r * 0.56, -r * 0.22);
+    ctx.lineTo(r * 0.84, r * 0.52);
+    ctx.lineTo(r * 0.12, r * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bright upper-left golden facet highlight
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.64, -r * 0.24);
+    ctx.lineTo(-r * 0.14, -r * 0.52);
+    ctx.lineTo(r * 0.16, -r * 0.02);
+    ctx.lineTo(-r * 0.2, r * 0.18);
+    ctx.lineTo(-r * 0.74, r * 0.36);
+    ctx.closePath();
+    ctx.fill();
+
+    // Warm deep-amber shadow facet on right
+    ctx.fillStyle = '#B45309';
+    ctx.beginPath();
+    ctx.moveTo(r * 0.12, r * 0.68);
+    ctx.lineTo(r * 0.16, -r * 0.02);
+    ctx.lineTo(r * 0.54, -r * 0.18);
+    ctx.lineTo(r * 0.8, r * 0.48);
+    ctx.closePath();
+    ctx.fill();
+
+    // Re-stroke outer boulder silhouette cleanly
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.88, r * 0.54);
+    ctx.lineTo(-r * 0.68, -r * 0.28);
+    ctx.lineTo(-r * 0.14, -r * 0.58);
+    ctx.lineTo(r * 0.56, -r * 0.22);
+    ctx.lineTo(r * 0.84, r * 0.52);
+    ctx.lineTo(r * 0.12, r * 0.72);
+    ctx.closePath();
+    ctx.stroke();
+
+    // 2. Chunky Gold Nuggets studded on & beside boulder
+    const drawNugget = (nx: number, ny: number, nr: number) => {
+      ctx.fillStyle = '#FDE047';
+      ctx.beginPath();
+      ctx.moveTo(nx - nr, ny + nr * 0.2);
+      ctx.lineTo(nx - nr * 0.35, ny - nr * 0.85);
+      ctx.lineTo(nx + nr * 0.75, ny - nr * 0.45);
+      ctx.lineTo(nx + nr, ny + nr * 0.45);
+      ctx.lineTo(nx + nr * 0.1, ny + nr * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+    drawNugget(-r * 0.5, -r * 0.36, r * 0.22);
+    drawNugget(r * 0.56, r * 0.58, r * 0.24);
+    drawNugget(-r * 0.66, r * 0.58, r * 0.2);
+
+    // 3. Embedded Wooden Pickaxe Handle + Curved Steel Pick Head (angled top-right)
+    ctx.save();
+    ctx.translate(r * 0.26, -r * 0.42);
+    ctx.rotate(0.58);
+
+    // Handle embedded into ore
+    ctx.fillStyle = '#B45309';
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.11, -r * 0.44, r * 0.22, r * 0.92, r * 0.06);
+    ctx.fill();
+    ctx.stroke();
+
+    // Curved Steel Pickaxe Blade
+    ctx.fillStyle = fgColor;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.74, -r * 0.02);
+    ctx.quadraticCurveTo(0, -r * 0.54, r * 0.74, -r * 0.02);
+    ctx.quadraticCurveTo(0, -r * 0.22, -r * 0.74, -r * 0.02);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Iron Collar Socket
+    ctx.fillStyle = '#CBD5E1';
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.18, -r * 0.42, r * 0.36, r * 0.24, r * 0.05);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawUnrevealedEmblem(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  scale: number,
+  canFlip: boolean
+): void {
+  const isMystery = tile.intent === 'mystery';
+
+  if (isMystery) {
+    const r = scale * 0.38;
+    ctx.fillStyle = 'rgba(6, 10, 13, 0.58)';
+    ctx.beginPath();
+    ctx.arc(0, 2.2, r + 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = canFlip ? '#0EA5E9' : '#1E4658';
+    ctx.strokeStyle = DIESEL_PALETTE.ink;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = canFlip ? 'rgba(186, 230, 253, 0.78)' : 'rgba(148, 200, 220, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.76, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = `900 ${Math.round(scale * 0.5)}px "Barlow Condensed", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = DIESEL_PALETTE.ink;
+    ctx.strokeText('?', 0, 1);
+    ctx.fillStyle = canFlip ? '#F0FDFA' : '#BAE6FD';
+    ctx.fillText('?', 0, 1);
+    return;
+  }
+
+  // Priced neutral tile: keeps silver hex deck intact, adds crisp building emblem + gold price!
+  const plateW = scale * 1.06;
+  const plateH = scale * 0.94;
+  ctx.fillStyle = canFlip ? 'rgba(28, 22, 10, 0.78)' : 'rgba(12, 17, 22, 0.66)';
+  ctx.strokeStyle = canFlip ? '#FACC15' : 'rgba(148, 163, 184, 0.45)';
+  ctx.lineWidth = canFlip ? 1.8 : 1.2;
+  ctx.beginPath();
+  ctx.roundRect(-plateW / 2, -plateH / 2, plateW, plateH, scale * 0.2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top emblem icon (Barracks = sword+shield, Turret = crosshair, Foundry = flame)
+  const iconFg = canFlip ? '#FFF7CC' : '#E2E8F0';
+  const iconAccent =
+    tile.intent === 'mine'
+      ? canFlip
+        ? '#FACC15'
+        : '#D97706'
+      : tile.intent === 'tower'
+        ? canFlip
+          ? '#38BDF8'
+          : '#60A5FA'
+        : canFlip
+          ? '#4ADE80'
+          : '#94A3B8';
+
+  const glyphIntent =
+    tile.intent === 'mine' || tile.intent === 'tower' ? tile.intent : 'barracks';
+  drawBuildingIntentGlyph(ctx, glyphIntent, -scale * 0.16, scale * 0.27, iconFg, iconAccent);
+
+  // Price stamp right underneath emblem
+  const label = String(tile.cost);
+  ctx.font = `900 ${Math.round(scale * 0.36)}px "Barlow Condensed", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3.0;
+  ctx.strokeStyle = DIESEL_PALETTE.ink;
+  ctx.strokeText(label, 0, scale * 0.24);
+  ctx.fillStyle = canFlip ? '#FDE047' : '#CBD5E1';
+  ctx.fillText(label, 0, scale * 0.24);
+
+  // Tier pips for high-tier 100g / 250g Barracks & Gold Mines so elite tiers read instantly
+  if ((tile.intent === 'barracks' || tile.intent === 'mine') && tile.cost >= 100) {
+    const pips = tile.cost >= 250 ? 3 : 2;
+    ctx.fillStyle = canFlip ? '#FDE047' : '#94A3B8';
+    for (let i = 0; i < pips; i++) {
+      const px = (i - (pips - 1) / 2) * (scale * 0.18);
+      ctx.beginPath();
+      ctx.arc(px, -scale * 0.46, Math.max(1.8, scale * 0.06), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+export function drawTutorialPointer(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  cam: CameraTransform,
+  time: number
+): void {
+  const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
+  const bob = Math.sin(time * 7) * 6;
+
+  ctx.save();
+  ctx.translate(sx, sy - cam.scale * 0.92 + bob);
+  ctx.fillStyle = '#FAD02C';
+  ctx.strokeStyle = DIESEL_PALETTE.ink;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 14);
+  ctx.lineTo(-11, -4);
+  ctx.lineTo(-4, -4);
+  ctx.lineTo(-4, -18);
+  ctx.lineTo(4, -18);
+  ctx.lineTo(4, -4);
+  ctx.lineTo(11, -4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}

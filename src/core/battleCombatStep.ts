@@ -1,0 +1,530 @@
+import { BUILDING_STATS, UNITS } from '../data/units';
+import type { HexTile, Particle, Projectile, UnitEntity, UnitId } from '../types/game';
+import {
+  createSquadEntities,
+  findInjuredAlly,
+  findMarchGoal,
+  findNearestEnemyBuilding,
+  findNearestEnemyBuildingFromPos,
+  findNearestEnemyUnit,
+} from './battleQueries';
+import { computeBuildingDamage, computeUnitDamage, tryPaintTileOnEntry } from './combat';
+import { getMineYield } from './economy';
+import { findNearestTileKey, findNextHexOnPath } from './hexMath';
+
+const MAX_UNITS_PER_OWNER = 34;
+const MAX_PROJECTILES = 72;
+
+export interface BattleSimContext {
+  tiles: Map<string, HexTile>;
+  playerBuildings: HexTile[];
+  enemyBuildings: HexTile[];
+  units: UnitEntity[];
+  projectiles: Projectile[];
+  playerKeepKey: string;
+  enemyKeepKey: string;
+  unitLevels: Record<UnitId, number>;
+  unitRanks: Record<UnitId, number>;
+  enemyUnitLevel: number;
+  enemyStatMult: number;
+  rng: () => number;
+  nextId: (prefix: string) => string;
+  addGold: (owner: 'player' | 'enemy', amount: number) => void;
+  addFloat: (x: number, y: number, text: string, color: string, scale?: number) => void;
+  burst: (x: number, y: number, color: string, count: number, kind: Particle['kind']) => void;
+  onSfx: (kind: 'flip' | 'coin' | 'spawn' | 'hit' | 'boom' | 'victory' | 'defeat') => void;
+  onHaptic: (strength: 'light' | 'medium' | 'heavy' | 'success' | 'error') => void;
+  onKeepDamaged: (owner: 'player' | 'enemy', dmg: number) => void;
+  onBuildingDestroyed: (wasKeep: boolean, owner: 'player' | 'enemy') => void;
+}
+
+export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: boolean): void {
+  let playerUnitCount = 0;
+  let enemyUnitCount = 0;
+  for (let i = 0; i < ctx.units.length; i++) {
+    const u = ctx.units[i];
+    if (u.dead) continue;
+    if (u.owner === 'player') playerUnitCount++;
+    else enemyUnitCount++;
+  }
+
+  const processList = (list: HexTile[], opposingBuildings: HexTile[]) => {
+    for (let i = 0; i < list.length; i++) {
+      const tile = list[i];
+      const b = tile.building;
+      if (!b || b.hp <= 0) continue;
+
+      b.timer += dt;
+      if (b.kind === 'mine' && b.timer >= b.interval) {
+        b.timer -= b.interval;
+        const yieldGold = getMineYield(b.tier, isOverclock);
+        ctx.addGold(b.owner, yieldGold);
+        if (b.owner === 'player') {
+          ctx.addFloat(tile.x, tile.y - 0.35, `+${yieldGold}g`, '#FAD02C', 0.95);
+          ctx.onSfx('coin');
+        }
+      } else if (b.kind === 'barracks' && b.timer >= b.interval && b.unitId) {
+        const curCount = b.owner === 'player' ? playerUnitCount : enemyUnitCount;
+        if (curCount >= MAX_UNITS_PER_OWNER) {
+          // Hold ready until a squad slot opens so no spawn tempo is wasted
+          b.timer = b.interval;
+          continue;
+        }
+        b.timer -= b.interval;
+        const spawned = createSquadEntities({
+          tile,
+          owner: b.owner,
+          unitId: b.unitId,
+          unitLevel:
+            b.owner === 'player' ? (ctx.unitLevels[b.unitId] ?? 1) : ctx.enemyUnitLevel,
+          unitRank: ctx.unitRanks[b.unitId] ?? 0,
+          barracksTier: b.tier,
+          enemyStatMult: ctx.enemyStatMult,
+          nextId: () => ctx.nextId('u'),
+          rng: ctx.rng,
+        });
+        ctx.units.push(...spawned);
+        if (b.owner === 'player') {
+          playerUnitCount += spawned.length;
+          ctx.onSfx('spawn');
+        } else {
+          enemyUnitCount += spawned.length;
+        }
+      } else if (b.kind === 'tower') {
+        const targetUnit = findNearestEnemyUnit(ctx.units, tile.x, tile.y, b.owner, BUILDING_STATS.towerRange);
+        const targetTile = targetUnit
+          ? null
+          : findNearestEnemyBuildingFromPos(opposingBuildings, tile.x, tile.y, b.owner, BUILDING_STATS.towerRange);
+        const tx = targetUnit ? targetUnit.x : targetTile?.x;
+        const ty = targetUnit ? targetUnit.y : targetTile?.y;
+
+        const defaultAngle = b.owner === 'player' ? -Math.PI / 2 : Math.PI / 2;
+        const desiredAngle = tx !== undefined && ty !== undefined ? Math.atan2(ty - tile.y, tx - tile.x) : defaultAngle;
+        const curAngle = b.aimAngle ?? defaultAngle;
+        let diff = desiredAngle - curAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const maxTurn = (tx !== undefined ? 10.5 : 2.6) * dt;
+        b.aimAngle = Math.abs(diff) <= maxTurn ? desiredAngle : curAngle + Math.sign(diff) * maxTurn;
+
+        if (b.timer >= b.interval && tx !== undefined && ty !== undefined) {
+          b.timer = 0;
+          const fireAngle = Math.atan2(ty - tile.y, tx - tile.x);
+          b.aimAngle = fireAngle;
+          b.recoil = 1;
+          const dmg = Math.round(BUILDING_STATS.towerAtk * (b.owner === 'enemy' ? ctx.enemyStatMult : 1));
+          const muzzleX = tile.x + Math.cos(fireAngle) * 0.44;
+          const muzzleY = tile.y - 0.18 + Math.sin(fireAngle) * 0.44;
+          const shotDist = Math.sqrt((tx - muzzleX) * (tx - muzzleX) + (ty - muzzleY) * (ty - muzzleY));
+          if (ctx.projectiles.length < MAX_PROJECTILES) {
+            ctx.projectiles.push({
+              id: ctx.nextId('p'),
+              owner: b.owner,
+              x: muzzleX,
+              y: muzzleY,
+              startX: muzzleX,
+              startY: muzzleY,
+              targetX: tx,
+              targetY: ty,
+              progress: 0,
+              duration: Math.min(0.42, 0.16 + shotDist * 0.038),
+              damage: dmg,
+              kind: 'cannon',
+              splashRadius: BUILDING_STATS.towerSplashRadius,
+              buildingDmgMult: 0.85,
+              targetUnitId: targetUnit?.id,
+              targetTileKey: targetTile?.key,
+            });
+          } else if (targetUnit) {
+            damageUnit(ctx, targetUnit, dmg);
+          } else if (targetTile) {
+            damageBuilding(ctx, targetTile, Math.round(dmg * 0.85));
+          }
+        }
+      } else if (b.kind === 'keep' && b.timer >= b.interval) {
+        const target = findNearestEnemyUnit(ctx.units, tile.x, tile.y, b.owner, BUILDING_STATS.keepRange);
+        if (target) {
+          b.timer = 0;
+          const dmg = Math.round(BUILDING_STATS.keepAtk * (b.owner === 'enemy' ? ctx.enemyStatMult : 1));
+          if (ctx.projectiles.length < MAX_PROJECTILES) {
+            ctx.projectiles.push({
+              id: ctx.nextId('p'),
+              owner: b.owner,
+              x: tile.x,
+              y: tile.y - 0.25,
+              startX: tile.x,
+              startY: tile.y - 0.25,
+              targetX: target.x,
+              targetY: target.y,
+              progress: 0,
+              duration: 0.22,
+              damage: dmg,
+              kind: 'rivet',
+              splashRadius: 0,
+              buildingDmgMult: 1,
+              targetUnitId: target.id,
+            });
+          } else {
+            damageUnit(ctx, target, dmg);
+          }
+        }
+      }
+    }
+  };
+
+  processList(ctx.playerBuildings, ctx.enemyBuildings);
+  processList(ctx.enemyBuildings, ctx.playerBuildings);
+}
+
+export function stepUnits(ctx: BattleSimContext, dt: number): void {
+  const units = ctx.units;
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
+    if (u.dead) continue;
+    const def = UNITS[u.unitId];
+    if (u.cooldown > 0) u.cooldown = Math.max(0, u.cooldown - dt);
+    if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt * 4);
+    if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 6);
+    if (u.speedBuffTimer > 0) u.speedBuffTimer = Math.max(0, u.speedBuffTimer - dt);
+
+    if (def.healsAllies) {
+      const ally = findInjuredAlly(units, u, def.range);
+      if (ally) {
+        if (u.cooldown <= 0) {
+          u.cooldown = def.attackCooldown * (u.attackCooldownMult ?? 1);
+          u.attackAnim = 1;
+          const healColor = def.holyHeal ? '#FDE047' : def.healSpeedBuffSec ? '#2DD4BF' : '#34D399';
+          if (ctx.projectiles.length < MAX_PROJECTILES) {
+            ctx.projectiles.push({
+              id: ctx.nextId('p'),
+              owner: u.owner,
+              x: u.x,
+              y: u.y - 0.16,
+              startX: u.x,
+              startY: u.y - 0.16,
+              targetX: ally.x,
+              targetY: ally.y - 0.1,
+              progress: 0,
+              duration: 0.22,
+              damage: def.holyHeal ? 2 : def.healSpeedBuffSec ? 1 : 0,
+              kind: 'heal',
+              splashRadius: def.healSplashRadius ?? 0,
+              buildingDmgMult: 0,
+            });
+          }
+
+          if (def.healSplashRadius && def.healSplashRadius > 0) {
+            const splashR2 = def.healSplashRadius * def.healSplashRadius;
+            ctx.burst(ally.x, ally.y, healColor, 1, 'ring');
+            ctx.burst(ally.x, ally.y, healColor, 3, 'spark');
+            for (let j = 0; j < units.length; j++) {
+              const cand = units[j];
+              if (cand.dead || cand.owner !== u.owner || cand.hp >= cand.maxHp) continue;
+              const dx = cand.x - ally.x;
+              const dy = cand.y - ally.y;
+              if (dx * dx + dy * dy <= splashR2) {
+                cand.hp = Math.min(cand.maxHp, cand.hp + u.atk);
+                if (def.healSpeedBuffSec) {
+                  cand.speedBuffTimer = Math.max(cand.speedBuffTimer, def.healSpeedBuffSec);
+                }
+                ctx.addFloat(cand.x, cand.y - 0.3, `+${u.atk}`, healColor, def.holyHeal ? 0.92 : 0.8);
+              }
+            }
+          } else {
+            ally.hp = Math.min(ally.maxHp, ally.hp + u.atk);
+            if (def.healSpeedBuffSec) {
+              ally.speedBuffTimer = Math.max(ally.speedBuffTimer, def.healSpeedBuffSec);
+            }
+            ctx.burst(ally.x, ally.y, healColor, 2, 'spark');
+            ctx.addFloat(ally.x, ally.y - 0.3, `+${u.atk}`, healColor, 0.8);
+          }
+        }
+        continue;
+      }
+    }
+
+    const opposingBuildings = u.owner === 'player' ? ctx.enemyBuildings : ctx.playerBuildings;
+    const enemyUnit = def.targetsBuildingsOnly
+      ? null
+      : findNearestEnemyUnit(units, u.x, u.y, u.owner, def.range + 0.12);
+
+    if (enemyUnit) {
+      if (u.cooldown <= 0) performUnitAttack(ctx, u, enemyUnit, null);
+      continue;
+    }
+
+    const enemyBldgTile = findNearestEnemyBuilding(opposingBuildings, u, def.range + 0.52);
+    if (enemyBldgTile) {
+      if (u.cooldown <= 0) performUnitAttack(ctx, u, null, enemyBldgTile);
+      continue;
+    }
+
+    advanceUnitAndPaint(ctx, u, opposingBuildings, dt);
+  }
+}
+
+function advanceUnitAndPaint(
+  ctx: BattleSimContext,
+  u: UnitEntity,
+  opposingBuildings: readonly HexTile[],
+  dt: number
+): void {
+  const def = UNITS[u.unitId];
+  const curTileKey = findNearestTileKey(u.x, u.y, ctx.tiles, 1.45);
+  u.goalTimer = (u.goalTimer ?? 0) - dt;
+
+  const reachedWaypoint =
+    u.waypointX !== undefined &&
+    u.waypointY !== undefined &&
+    (u.waypointX - u.x) * (u.waypointX - u.x) + (u.waypointY - u.y) * (u.waypointY - u.y) <= 0.14;
+
+  if (u.goalTimer <= 0 || u.waypointX === undefined || u.waypointY === undefined || reachedWaypoint) {
+    const goal = findMarchGoal(
+      opposingBuildings,
+      ctx.tiles,
+      u,
+      ctx.playerKeepKey,
+      ctx.enemyKeepKey,
+      ctx.units
+    );
+    if (!goal) return;
+    u.goalX = goal.x;
+    u.goalY = goal.y;
+    u.goalTimer = 0.42;
+
+    if (curTileKey) {
+      const nextHex = findNextHexOnPath(curTileKey, goal.tileKey, ctx.tiles, u.laneBias);
+      if (nextHex) {
+        // Keep tiny deterministic spread strictly inside the hex inradius so units stay on land
+        const spreadAngle = (u.id.charCodeAt(u.id.length - 1) % 6) * (Math.PI / 3);
+        const spreadR = nextHex.key === goal.tileKey ? 0.12 : 0.24;
+        u.waypointTileKey = nextHex.key;
+        u.waypointX = nextHex.x + Math.cos(spreadAngle) * spreadR;
+        u.waypointY = nextHex.y + Math.sin(spreadAngle) * spreadR;
+      } else {
+        const curHex = ctx.tiles.get(curTileKey);
+        if (curHex) {
+          u.waypointTileKey = curHex.key;
+          u.waypointX = curHex.x;
+          u.waypointY = curHex.y;
+        }
+      }
+    } else {
+      u.waypointX = goal.x;
+      u.waypointY = goal.y;
+    }
+  }
+
+  const tx = u.waypointX ?? u.goalX;
+  const ty = u.waypointY ?? u.goalY;
+  if (tx === undefined || ty === undefined) return;
+
+  const dx = tx - u.x;
+  const dy = ty - u.y;
+  const distSq = dx * dx + dy * dy;
+  if (distSq > 0.0025) {
+    const dist = Math.sqrt(distSq);
+    const spd = def.speed * (u.speedBuffTimer > 0 ? 1.25 : 1);
+    const nx = u.x + (dx / dist) * spd * dt;
+    const ny = u.y + (dy / dist) * spd * dt;
+
+    // Strict land guard: never allow stepping onto open water
+    const nextLandKey = findNearestTileKey(nx, ny, ctx.tiles, 0.96);
+    if (nextLandKey) {
+      u.x = nx;
+      u.y = ny;
+    } else if (curTileKey) {
+      const safeHex = ctx.tiles.get(curTileKey);
+      if (safeHex) {
+        const sdx = safeHex.x - u.x;
+        const sdy = safeHex.y - u.y;
+        const sDist = Math.hypot(sdx, sdy) || 1;
+        u.x += (sdx / sDist) * spd * dt;
+        u.y += (sdy / sDist) * spd * dt;
+        u.goalTimer = 0;
+      }
+    }
+    u.walkPhase += dt * (7 + spd * 6);
+    u.facing = dy <= 0 ? -1 : 1;
+  } else {
+    u.goalTimer = 0;
+  }
+
+  const tileKey = findNearestTileKey(u.x, u.y, ctx.tiles, 0.92);
+  if (tileKey) {
+    const stepped = ctx.tiles.get(tileKey)!;
+    if (tryPaintTileOnEntry(u, stepped) && u.owner === 'player') {
+      ctx.burst(stepped.x, stepped.y, '#4FA85A', 4, 'spark');
+    }
+  }
+}
+
+function performUnitAttack(
+  ctx: BattleSimContext,
+  u: UnitEntity,
+  targetUnit: UnitEntity | null,
+  targetTile: HexTile | null
+): void {
+  const def = UNITS[u.unitId];
+  u.cooldown = def.attackCooldown * (u.attackCooldownMult ?? 1);
+  u.attackAnim = 1;
+
+  if (def.range > 1.2) {
+    const tx = targetUnit ? targetUnit.x : targetTile!.x;
+    const ty = targetUnit ? targetUnit.y : targetTile!.y;
+    const kind =
+      u.unitId === 'ironclad_mortar'
+        ? 'shell'
+        : u.unitId === 'cinder_trooper' || u.unitId === 'ash_inquisitor'
+          ? 'flame'
+          : u.unitId === 'voltaic_sniper'
+            ? 'arc'
+            : 'rivet';
+    if (ctx.projectiles.length < MAX_PROJECTILES) {
+      ctx.projectiles.push({
+        id: ctx.nextId('p'),
+        owner: u.owner,
+        x: u.x,
+        y: u.y - 0.15,
+        startX: u.x,
+        startY: u.y - 0.15,
+        targetX: tx,
+        targetY: ty,
+        progress: 0,
+        duration: kind === 'shell' ? 0.45 : 0.2,
+        damage: u.atk,
+        kind,
+        splashRadius: def.splashRadius ?? 0,
+        buildingDmgMult: def.buildingDmgMult ?? 1,
+        targetUnitId: targetUnit?.id,
+        targetTileKey: targetTile?.key,
+      });
+      return;
+    }
+  }
+
+  if (targetUnit) {
+    damageUnit(ctx, targetUnit, computeUnitDamage(u, targetUnit), u);
+  } else if (targetTile?.building) {
+    damageBuilding(ctx, targetTile, computeBuildingDamage(u, targetTile.building));
+  }
+}
+
+export function stepProjectiles(ctx: BattleSimContext, dt: number): void {
+  for (let i = ctx.projectiles.length - 1; i >= 0; i--) {
+    const p = ctx.projectiles[i];
+    p.progress += dt / p.duration;
+    const t = Math.min(1, p.progress);
+    p.x = p.startX + (p.targetX - p.startX) * t;
+    p.y =
+      p.startY +
+      (p.targetY - p.startY) * t -
+      (p.kind === 'shell' ? Math.sin(t * Math.PI) * 1.4 : 0);
+
+    if (p.progress >= 1) {
+      resolveProjectileHit(ctx, p);
+      ctx.projectiles.splice(i, 1);
+    }
+  }
+}
+
+function resolveProjectileHit(ctx: BattleSimContext, p: Projectile): void {
+  if (p.kind === 'heal') return;
+  if (p.splashRadius > 0) {
+    const isFlame = p.kind === 'flame';
+    const splashR2 = p.splashRadius * p.splashRadius;
+    ctx.burst(p.targetX, p.targetY, isFlame ? '#FB923C' : '#FACC15', 1, 'ring');
+    ctx.burst(p.targetX, p.targetY, isFlame ? '#F97316' : '#E2E8F0', isFlame ? 4 : 5, 'smoke');
+    ctx.burst(p.targetX, p.targetY, isFlame ? '#FEF08A' : '#FB923C', 3, 'spark');
+    for (let i = 0; i < ctx.units.length; i++) {
+      const u = ctx.units[i];
+      if (u.dead || u.owner === p.owner) continue;
+      const dx = u.x - p.targetX;
+      const dy = u.y - p.targetY;
+      if (dx * dx + dy * dy <= splashR2) {
+        damageUnit(ctx, u, p.damage);
+      }
+    }
+    if (p.targetTileKey) {
+      const tile = ctx.tiles.get(p.targetTileKey);
+      if (tile?.building && tile.building.owner !== p.owner) {
+        damageBuilding(ctx, tile, Math.round(p.damage * p.buildingDmgMult));
+      }
+    }
+    return;
+  }
+
+  if (p.kind === 'arc') {
+    ctx.burst(p.targetX, p.targetY, '#38BDF8', 3, 'spark');
+  } else if (p.kind === 'cannon') {
+    ctx.burst(p.targetX, p.targetY, '#FACC15', 3, 'spark');
+    ctx.burst(p.targetX, p.targetY, '#64748B', 1, 'smoke');
+  } else if (p.kind === 'rivet') {
+    ctx.burst(p.targetX, p.targetY, '#FDE68A', 2, 'spark');
+  }
+
+  if (p.targetUnitId) {
+    for (let i = 0; i < ctx.units.length; i++) {
+      const u = ctx.units[i];
+      if (u.id === p.targetUnitId && !u.dead) {
+        damageUnit(ctx, u, p.damage);
+        break;
+      }
+    }
+  } else if (p.targetTileKey) {
+    const tile = ctx.tiles.get(p.targetTileKey);
+    if (tile?.building && tile.building.owner !== p.owner) {
+      damageBuilding(ctx, tile, Math.round(p.damage * p.buildingDmgMult));
+    }
+  }
+}
+
+function damageUnit(ctx: BattleSimContext, target: UnitEntity, dmg: number, killer?: UnitEntity): void {
+  target.hp -= dmg;
+  target.hitFlash = 1;
+  if (dmg >= 28 || target.hp <= 0) {
+    ctx.addFloat(target.x, target.y - 0.35, `-${dmg}`, '#FCA5A5', dmg >= 40 ? 1.0 : 0.8);
+  }
+  if (target.hp > 0 || target.dead) return;
+
+  target.dead = true;
+  ctx.burst(target.x, target.y, '#94A3B8', 4, 'smoke');
+  ctx.burst(target.x, target.y, '#D4AF5A', 2, 'cog');
+  if (!killer) return;
+
+  const kDef = UNITS[killer.unitId];
+  if (kDef.healOnKillPct) {
+    killer.hp = Math.min(killer.maxHp, killer.hp + Math.round(killer.maxHp * kDef.healOnKillPct));
+    const buffR2 = 1.8 * 1.8;
+    for (let i = 0; i < ctx.units.length; i++) {
+      const ally = ctx.units[i];
+      if (ally.dead || ally.owner !== killer.owner) continue;
+      const dx = ally.x - killer.x;
+      const dy = ally.y - killer.y;
+      if (dx * dx + dy * dy < buffR2) {
+        ally.speedBuffTimer = 2.5;
+      }
+    }
+  }
+}
+
+function damageBuilding(ctx: BattleSimContext, tile: HexTile, dmg: number): void {
+  const b = tile.building;
+  if (!b || b.hp <= 0 || dmg <= 0) return;
+  b.hp -= dmg;
+  b.hitFlash = 1;
+  if (b.kind === 'keep') {
+    ctx.onKeepDamaged(b.owner, dmg);
+  }
+  ctx.addFloat(tile.x, tile.y - 0.45, `-${dmg}`, '#FDBA74', b.kind === 'keep' ? 1.05 : 0.85);
+  ctx.onSfx('hit');
+
+  if (b.hp <= 0) {
+    b.hp = 0;
+    const wasKeep = b.kind === 'keep';
+    ctx.burst(tile.x, tile.y, '#F97316', wasKeep ? 20 : 10, 'smoke');
+    ctx.burst(tile.x, tile.y, '#FAD02C', wasKeep ? 12 : 6, 'cog');
+    ctx.onBuildingDestroyed(wasKeep, b.owner);
+    if (!wasKeep) tile.building = null;
+  }
+}

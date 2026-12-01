@@ -1,0 +1,361 @@
+import { LocateFixed, Map as MapIcon, Play, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { BattleEngine } from '../core/battleEngine';
+import { formatStageCode } from '../data/stages';
+import type { GameCopy } from '../i18n/en';
+import { audioEngine } from '../platform/audio';
+import { hapticsEngine } from '../platform/haptics';
+import { BattleCanvasController } from '../render/battleCanvas';
+import { spriteAtlas, type UiSkinUrls } from '../render/spriteAtlas';
+import type { BattleSnapshot, SaveData, StageDef } from '../types/game';
+import { BattleBottomHud } from './BattleBottomHud';
+import { BattleResultModal, type BattleSettlement } from './BattleResultModal';
+import { LobbyEmblemIcon } from './ComicIcons';
+
+interface BattleScreenProps {
+  stage: StageDef;
+  save: SaveData;
+  copy: GameCopy;
+  bonusGold: number;
+  enableTutorial: boolean;
+  onTutorialDone: () => void;
+  onBattleFinished: (snap: BattleSnapshot) => BattleSettlement;
+  onDoubleCoinsAd: (bonusCoins: number) => void;
+  onExit: (action: 'lobby' | 'next' | 'retry') => void;
+}
+
+function formatClock(sec: number): string {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+}
+
+export function BattleScreen({
+  stage,
+  save,
+  copy,
+  bonusGold,
+  enableTutorial,
+  onTutorialDone,
+  onBattleFinished,
+  onDoubleCoinsAd,
+  onExit,
+}: BattleScreenProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<BattleEngine | null>(null);
+  const controllerRef = useRef<BattleCanvasController | null>(null);
+  const settledRef = useRef(false);
+  const onBattleFinishedRef = useRef(onBattleFinished);
+  const onTutorialDoneRef = useRef(onTutorialDone);
+  onBattleFinishedRef.current = onBattleFinished;
+  onTutorialDoneRef.current = onTutorialDone;
+
+  const [paused, setPaused] = useState(false);
+  const [overviewMode, setOverviewMode] = useState(false);
+  const [uiSkins, setUiSkins] = useState<UiSkinUrls>(() => spriteAtlas.getUiSkins());
+  const [snap, setSnap] = useState<BattleSnapshot | null>(null);
+  const [result, setResult] = useState<BattleSettlement | null>(null);
+  const [doubled, setDoubled] = useState(false);
+
+  const stageCode = formatStageCode(stage);
+
+  useEffect(() => spriteAtlas.subscribeUiSkins(() => setUiSkins(spriteAtlas.getUiSkins())), []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    settledRef.current = false;
+    setOverviewMode(false);
+
+    const engine = new BattleEngine({
+      stage,
+      save,
+      bonusStartingGold: bonusGold,
+      enableTutorial,
+      events: {
+        onSfx: (k) => audioEngine.play(k),
+        onHaptic: (h) => hapticsEngine.trigger(h),
+        onTutorialComplete: () => onTutorialDoneRef.current(),
+      },
+    });
+    engineRef.current = engine;
+    setSnap(engine.getSnapshot());
+
+    const controller = new BattleCanvasController(canvas, engine, () => {
+      const nextSnap = engine.getSnapshot();
+      setSnap(nextSnap);
+      if (nextSnap.outcome !== 'ongoing' && !settledRef.current) {
+        settledRef.current = true;
+        controller.setPaused(true);
+        setPaused(true);
+        const settled = onBattleFinishedRef.current(nextSnap);
+        setResult(settled);
+      }
+    });
+    controllerRef.current = controller;
+    controller.start();
+
+    return () => {
+      controller.destroy();
+    };
+  }, [stage.id, bonusGold, enableTutorial]);
+
+  useEffect(() => {
+    controllerRef.current?.setPaused(paused);
+  }, [paused]);
+
+  const playerPct = snap
+    ? Math.round((snap.playerTileCount / Math.max(1, snap.playerTileCount + snap.enemyTileCount)) * 100)
+    : 50;
+  const enemyPct = 100 - playerPct;
+
+  return (
+    <div className="relative w-full h-full overflow-hidden bg-[#0D2129]">
+      {/* Isolated 60fps Canvas */}
+      <canvas ref={canvasRef} className="block w-full h-full cursor-pointer" />
+
+      {/* Perfectly Symmetric 3-Column Forged Cast-Iron Top Battle Rail (Dead-Center Brass War Clock) */}
+      {snap && (
+        <div className="battle-hud-fast pointer-events-none absolute top-0 inset-x-0 z-10 space-y-1">
+          <div className="relative iron-bar-rail border-b-[3px] border-[#B5883B] px-2 safe-pt pb-1.5 grid grid-cols-[44px_1fr_44px] items-center gap-1.5 pointer-events-auto">
+            {/* Left 44px Control: Overview / Focus Camera Toggle (Balances Right Pause Button) */}
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.play('click');
+                hapticsEngine.trigger('light');
+                const next = controllerRef.current?.toggleOverviewMode() ?? false;
+                setOverviewMode(next);
+              }}
+              aria-label={overviewMode ? copy.battle.focusBtn : copy.battle.overviewBtn}
+              className="relative w-11 h-11 flex flex-col items-center justify-center shrink-0 cursor-pointer iron-plate-shadow-sm transition-transform duration-100 hover:brightness-115 active:translate-y-0.5"
+            >
+              {uiSkins.badgeSquare ? (
+                <img
+                  src={uiSkins.badgeSquare}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none"
+                />
+              ) : (
+                <div className="absolute inset-0.5 comic-btn-steel" />
+              )}
+              <div className="relative z-10 flex flex-col items-center justify-center leading-none">
+                {overviewMode ? (
+                  <LocateFixed className="w-4 h-4 text-[#FFE59B]" />
+                ) : (
+                  <MapIcon className="w-4 h-4 text-[#FFE59B]" />
+                )}
+                <span className="text-[8.5px] font-black text-[#F6ECD6] comic-text-stroke mt-0.5 whitespace-nowrap">
+                  {overviewMode ? copy.battle.focusBtn : copy.battle.overviewBtn}
+                </span>
+              </div>
+            </button>
+
+            {/* Center Symmetric Territory Gauge Flanking Dead-Center Brass War Clock */}
+            <div className="min-w-0 space-y-1">
+              <div className="relative grid grid-cols-[1fr_62px_1fr] items-center gap-1">
+                {/* Left: Player Green Territory Bar with Clear Label */}
+                <div className="relative h-[18px] game-gauge p-[2px] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-b from-[#86EFAC] via-[#459850] to-[#1E4F26] transition-[width] duration-150"
+                    style={{ width: `${playerPct}%` }}
+                  />
+                  <div className="absolute inset-0 px-1.5 flex items-center justify-between text-[9px] font-extrabold leading-none tabular-nums pointer-events-none">
+                    <span className="text-[#ECFDF5] comic-text-stroke truncate">
+                      {copy.battle.territoryYou}
+                    </span>
+                    <span className="font-mono text-[#DCFCE7] comic-text-stroke shrink-0">
+                      {playerPct}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Dead-Center Protruding Burnished-Brass War Clock Dial */}
+                <div
+                  className={`relative z-10 w-[62px] h-[62px] -my-4 mx-auto rounded-full flex flex-col items-center justify-center shrink-0 iron-clock-dial ${
+                    snap.isOverclock ? 'brightness-125' : ''
+                  }`}
+                >
+                  <span
+                    className={`font-display font-black text-[17px] leading-none tabular-nums ${
+                      snap.isOverclock ? 'text-[#1D0F04]' : 'text-[#FFF4C2] comic-text-stroke'
+                    }`}
+                  >
+                    {formatClock(snap.timeRemaining)}
+                  </span>
+                  <span
+                    className={`text-[9.5px] font-mono font-extrabold mt-0.5 leading-none tabular-nums ${
+                      snap.isOverclock ? 'text-[#3B1904]' : 'text-[#F5D68E]'
+                    }`}
+                  >
+                    {stageCode}
+                  </span>
+                </div>
+
+                {/* Right: Enemy Red Territory Bar with Clear Label (Mirrored) */}
+                <div className="relative h-[18px] game-gauge p-[2px] overflow-hidden flex justify-end">
+                  <div
+                    className="h-full bg-gradient-to-b from-[#FDBA74] via-[#D94E2A] to-[#741E0C] transition-[width] duration-150"
+                    style={{ width: `${enemyPct}%` }}
+                  />
+                  <div className="absolute inset-0 px-1.5 flex items-center justify-between text-[9px] font-extrabold leading-none tabular-nums pointer-events-none">
+                    <span className="font-mono text-[#FFEDD5] comic-text-stroke shrink-0">
+                      {enemyPct}%
+                    </span>
+                    <span className="text-[#FFF7ED] comic-text-stroke truncate">
+                      {copy.battle.territoryEnemy}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Lower Telemetry Row: Core HP left/right + Stage Zone Label dead-center */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center text-[9.5px] font-mono font-bold tabular-nums px-0.5 gap-1">
+                <span className="text-[#86EFAC] comic-text-stroke truncate">
+                  {copy.battle.keepHp} {snap.playerKeepHp}
+                </span>
+                <span className="text-[#FFE59B] comic-text-stroke font-sans font-extrabold text-[9.5px] tracking-wide whitespace-nowrap">
+                  {copy.zones[stage.zoneIndex]}
+                </span>
+                <span className="text-[#FDBA74] comic-text-stroke text-right truncate">
+                  {copy.battle.keepHp} {snap.enemyKeepHp}
+                </span>
+              </div>
+            </div>
+
+            {/* Right 44px Control: Pause Button */}
+            <button
+              type="button"
+              disabled={snap.outcome !== 'ongoing'}
+              onClick={() => {
+                if (snap.outcome !== 'ongoing') return;
+                audioEngine.play('click');
+                setPaused(true);
+              }}
+              aria-label="Pause"
+              className="relative w-11 h-11 flex items-center justify-center shrink-0 cursor-pointer iron-plate-shadow-sm transition-transform duration-100 hover:brightness-115 active:translate-y-0.5 disabled:opacity-60 disabled:cursor-default"
+            >
+              {uiSkins.badgeSquare ? (
+                <img
+                  src={uiSkins.badgeSquare}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none"
+                />
+              ) : (
+                <div className="absolute inset-0.5 comic-btn-steel" />
+              )}
+              <LobbyEmblemIcon kind="pause" className="relative z-10 w-5 h-5" />
+            </button>
+          </div>
+
+          {snap.lastBanner === 'overclock' && (
+            <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm comic-btn-hazard font-display font-extrabold text-sm tracking-wider">
+              {copy.battle.overclock}
+            </div>
+          )}
+
+          {!snap.tutorial.active &&
+            snap.timeRemaining > stage.matchSeconds - 7 &&
+            snap.outcome === 'ongoing' && (
+              <div className="mx-auto w-fit max-w-[340px] bg-[#0B1318]/80 border border-[#B5883B]/50 rounded px-2.5 py-1 text-[10.5px] font-semibold text-amber-200/95 text-center">
+                {stage.id === 2 ? copy.battle.stage2Hint : copy.battle.dragHint}
+              </div>
+            )}
+        </div>
+      )}
+
+      {/* Stage 1 Single-Sentence Tutorial Banner */}
+      {snap?.tutorial.active && snap.outcome === 'ongoing' && (
+        <div className="pointer-events-auto absolute top-[88px] inset-x-2.5 z-20 comic-panel-brass iron-chamfer-sm px-3 py-2 flex items-center justify-between gap-2">
+          <p className="text-xs font-bold text-amber-100 leading-snug">
+            {copy.battle.tutorialSteps[Math.min(snap.tutorial.stepIndex, 3)]}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.play('click');
+              engineRef.current?.skipTutorial();
+              onTutorialDone();
+              setSnap(engineRef.current?.getSnapshot() ?? null);
+            }}
+            className="comic-btn-steel iron-chamfer-sm px-2.5 py-1 text-[11px] font-bold shrink-0 cursor-pointer"
+          >
+            {copy.battle.skipGuide}
+          </button>
+        </div>
+      )}
+
+      {/* Bottom Battle HUD: Deployed Squad with Recessed XP Gauges + Brass Gold Console */}
+      {snap && <BattleBottomHud snap={snap} save={save} copy={copy} />}
+
+      {/* Pause Modal */}
+      {paused && snap?.outcome === 'ongoing' && (
+        <div className="absolute inset-0 z-30 bg-black/75 flex items-center justify-center p-5">
+          <div className="comic-panel-brass rounded-2xl w-full max-w-[300px] p-5 space-y-4 text-center">
+            <div className="space-y-0.5">
+              <div className="text-[11px] font-mono font-bold text-amber-200/90 tracking-wide">
+                {stageCode} · {copy.zones[stage.zoneIndex]}
+              </div>
+              <h2 className="font-display text-2xl font-extrabold tracking-wider text-amber-300">
+                {copy.battle.pauseTitle}
+              </h2>
+            </div>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.play('click');
+                  setPaused(false);
+                }}
+                className="comic-btn-hazard w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Play className="w-4 h-4" />
+                {copy.battle.resume}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.play('click');
+                  onExit('retry');
+                }}
+                className="comic-btn-steel w-full py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                {copy.battle.restart}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.play('click');
+                  onExit('lobby');
+                }}
+                className="w-full py-2 text-xs font-semibold text-slate-400 hover:text-white cursor-pointer"
+              >
+                {copy.battle.retreat}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Victory / Defeat Result Modal with Tiered CG Showcase */}
+      {result && snap && snap.outcome !== 'ongoing' && (
+        <BattleResultModal
+          stage={stage}
+          snap={snap}
+          result={result}
+          copy={copy}
+          doubled={doubled}
+          onDoubleCoins={() => {
+            onDoubleCoinsAd(result.coinsEarned);
+            setDoubled(true);
+          }}
+          onExit={onExit}
+        />
+      )}
+    </div>
+  );
+}

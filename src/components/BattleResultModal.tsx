@@ -1,0 +1,234 @@
+import { useState } from 'react';
+import { ShieldAlert, Trophy } from 'lucide-react';
+import { resolveBattleCgTier } from '../core/battleCg';
+import { CG_IMAGES } from '../data/cgGallery';
+import { formatStageCode } from '../data/stages';
+import type { GameCopy } from '../i18n/en';
+import { audioEngine } from '../platform/audio';
+import { hapticsEngine } from '../platform/haptics';
+import type { BattleCgTier, BattleSnapshot, StageDef } from '../types/game';
+import { CoinIcon, CrystalIcon } from './ComicIcons';
+
+export interface BattleSettlement {
+  won: boolean;
+  coinsEarned: number;
+  crystalsEarned: number;
+  xpEarned: number;
+  trophiesDelta: number;
+  unlockedNewCg: BattleCgTier | null;
+}
+
+interface BattleResultModalProps {
+  stage: StageDef;
+  snap: BattleSnapshot;
+  result: BattleSettlement;
+  copy: GameCopy;
+  doubled: boolean;
+  onDoubleCoins: () => void;
+  onExit: (action: 'lobby' | 'next' | 'retry') => void;
+}
+
+export function BattleResultModal({
+  stage,
+  snap,
+  result,
+  copy,
+  doubled,
+  onDoubleCoins,
+  onExit,
+}: BattleResultModalProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  const cg = resolveBattleCgTier(snap);
+  const cgImageUrl = CG_IMAGES[cg.tier];
+  const isCheckmate =
+    snap.outcome === 'victory_checkmate' || snap.outcome === 'defeat_checkmate';
+  const hasNextStage = cg.isVictory && stage.id < 20;
+
+  const headline =
+    snap.outcome === 'victory_checkmate'
+      ? copy.battle.victoryCheckmate
+      : snap.outcome === 'victory_territory'
+        ? copy.battle.victoryTerritory
+        : snap.outcome === 'defeat_checkmate'
+          ? copy.battle.defeatCheckmate
+          : copy.battle.defeatTerritory;
+
+  const damageVerdict = cg.isVictory
+    ? cg.isUnscathed
+      ? copy.battle.playerKeepFlawless
+      : `${copy.battle.playerKeepLost} ${cg.lossPct}%`
+    : cg.isUnscathed
+      ? copy.battle.enemyKeepFull
+      : `${copy.battle.enemyKeepLost} ${cg.lossPct}%`;
+
+  const triggerExit = (action: 'lobby' | 'next' | 'retry') => {
+    audioEngine.play('click');
+    hapticsEngine.trigger('light');
+    onExit(action);
+  };
+
+  return (
+    <div className="absolute inset-0 z-40 bg-black/84 backdrop-blur-[2px] flex items-center justify-center p-3.5">
+      <div className="comic-panel-brass w-full max-w-[366px] max-h-[92vh] overflow-y-auto p-4 space-y-3 text-center animate-pod-slam">
+        {/* Outcome Title Plaque */}
+        <div className="space-y-0.5">
+          <div className="text-[10.5px] font-mono font-bold text-amber-200/90 tracking-wide">
+            {copy.lobby.stagePrefix} {formatStageCode(stage)} · {copy.battle.cgLabels[cg.tier]}
+          </div>
+          <h2
+            className={`font-display text-[26px] font-black tracking-wide leading-tight comic-text-stroke ${
+              cg.isVictory ? 'text-[#FAD02C]' : 'text-rose-400'
+            }`}
+          >
+            {headline}
+          </h2>
+          <p className="text-[11px] text-slate-300 leading-snug">
+            {isCheckmate ? copy.battle.checkmateNote : copy.battle.territoryNote}
+          </p>
+        </div>
+
+        {/* Framed 16:9 Victory / Defeat CG Showcase */}
+        <div className="game-gauge p-[4px]">
+          <div className="relative w-full aspect-video overflow-hidden rounded-[2px] bg-[#0A1015]">
+            {!imgFailed ? (
+              <img
+                src={cgImageUrl}
+                alt={copy.battle.cgLabels[cg.tier]}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="w-full h-full object-cover select-none"
+              />
+            ) : (
+              <div
+                className={`w-full h-full flex flex-col items-center justify-center gap-1.5 ${
+                  cg.isVictory
+                    ? 'bg-gradient-to-br from-amber-950 via-[#15221b] to-[#0a1014]'
+                    : 'bg-gradient-to-br from-rose-950 via-[#1c1418] to-[#090d11]'
+                }`}
+              >
+                {cg.isVictory ? (
+                  <Trophy className="w-8 h-8 text-amber-300" />
+                ) : (
+                  <ShieldAlert className="w-8 h-8 text-rose-400" />
+                )}
+                <span className="text-xs font-bold text-slate-200">
+                  {copy.battle.cgLabels[cg.tier]}
+                </span>
+              </div>
+            )}
+
+            {/* Measured bottom contrast scrim for damage verdict */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-2.5 pt-5 pb-1.5 flex items-center justify-between gap-2 text-[10.5px] font-bold tabular-nums">
+              <span className={cg.isVictory ? 'text-emerald-300 comic-text-stroke' : 'text-rose-300 comic-text-stroke'}>
+                {damageVerdict}
+              </span>
+              <span className="font-mono text-[10px] text-amber-200/90 comic-text-stroke">
+                {cg.isVictory
+                  ? `${copy.battle.you}${copy.battle.keepHp} ${snap.playerKeepHp}/${snap.playerKeepMaxHp}`
+                  : `${copy.battle.enemy}${copy.battle.keepHp} ${snap.enemyKeepHp}/${snap.enemyKeepMaxHp}`}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {result.unlockedNewCg && (
+          <div className="text-[11px] font-extrabold text-[#FFE59B] comic-text-stroke tracking-wide">
+            ★ {copy.retention.cgNewBadge}
+          </div>
+        )}
+
+        {/* Recessed Tactical Stats & Rewards Tray */}
+        <div className="game-gauge px-3 py-2.5 space-y-2 text-xs tabular-nums">
+          <div className="flex items-center justify-between text-[11px] text-slate-300">
+            <span>
+              {copy.battle.you}: <strong className="text-emerald-300">{snap.playerTileCount}</strong>
+            </span>
+            <span className="text-slate-500">·</span>
+            <span>
+              {copy.battle.enemy}: <strong className="text-orange-300">{snap.enemyTileCount}</strong>
+            </span>
+            <span className="text-slate-500">·</span>
+            <span className={result.trophiesDelta >= 0 ? 'text-amber-300 font-bold' : 'text-rose-300 font-bold'}>
+              {result.trophiesDelta >= 0 ? `+${result.trophiesDelta}` : result.trophiesDelta} 🏆
+            </span>
+          </div>
+
+          <div className="flex items-center justify-center gap-4 pt-1.5 border-t border-white/10">
+            <span className="flex items-center gap-1 font-extrabold text-amber-300 text-sm">
+              <CoinIcon className="w-4 h-4" />+{doubled ? result.coinsEarned * 2 : result.coinsEarned}
+            </span>
+            {result.crystalsEarned > 0 && (
+              <span className="flex items-center gap-1 font-extrabold text-cyan-300 text-sm">
+                <CrystalIcon className="w-4 h-4" />+{result.crystalsEarned}
+              </span>
+            )}
+            <span className="font-mono font-bold text-emerald-300 text-xs">
+              +{result.xpEarned} XP
+            </span>
+          </div>
+        </div>
+
+        {/* Optional Voluntary 2x Coins Ad Button */}
+        {!doubled && result.coinsEarned > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.play('click');
+              onDoubleCoins();
+            }}
+            className="comic-btn-steel w-full py-2.5 text-xs font-extrabold text-amber-200 cursor-pointer"
+          >
+            {copy.battle.doubleCoinsAd} (+{result.coinsEarned})
+          </button>
+        )}
+
+        {/* Action Controls: Next Stage / Replay / Return to Lobby */}
+        {hasNextStage ? (
+          <div className="space-y-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() => triggerExit('next')}
+              className="comic-btn-hazard w-full py-3 font-display font-black text-base tracking-wider cursor-pointer"
+            >
+              {copy.battle.nextStage}
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => triggerExit('lobby')}
+                className="comic-btn-steel py-2.5 font-extrabold text-xs cursor-pointer"
+              >
+                {copy.battle.backLobby}
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerExit('retry')}
+                className="comic-btn-steel py-2.5 font-extrabold text-xs cursor-pointer"
+              >
+                {copy.battle.replayStage}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() => triggerExit('lobby')}
+              className="comic-btn-steel py-3 font-extrabold text-xs cursor-pointer"
+            >
+              {copy.battle.backLobby}
+            </button>
+            <button
+              type="button"
+              onClick={() => triggerExit('retry')}
+              className="comic-btn-hazard py-3 font-extrabold text-xs cursor-pointer"
+            >
+              {copy.battle.retry}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
