@@ -110,6 +110,10 @@ export interface GameCopy {
     needCopy: string;
     copiesOwned: string;
     promotedToast: string;
+    raritySlotsHint: string;
+    swapBtn: string;
+    slotLockedHint: string;
+    barracksOddsShort: string;
     hp: string;
     atk: string;
     rng: string;
@@ -357,6 +361,10 @@ export const en: GameCopy = {
     needCopy: 'Need Copy',
     copiesOwned: 'Rank Cards',
     promotedToast: 'Rank Promoted!',
+    raritySlotsHint: '1 active unit per rarity · Unowned tiers fall back downward with Barracks Elite Boost (+15% / +35%).',
+    swapBtn: 'Swap In',
+    slotLockedHint: 'Locked',
+    barracksOddsShort: '50g: 65W/28B/7P · 100g: 10W/55B/30P/5G · 250g: 45P/55G',
     hp: 'HP',
     atk: 'ATK',
     rng: 'RNG',

@@ -188,6 +188,8 @@ export const UNITS: Record<UnitId, UnitDef> = {
 
 export const UNIT_LIST: UnitDef[] = Object.values(UNITS);
 
+export const RARITY_SLOTS: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+
 export const UNITS_BY_RARITY: Record<Rarity, UnitId[]> = {
   common: ['trench_warden', 'rivet_gunner', 'scrap_hound'],
   rare: ['piston_lancer', 'cinder_trooper', 'sapper_engineer'],
@@ -218,7 +220,7 @@ export const BUILDING_STATS = {
   keepCooldown: 1.0,
   barracksHp: { 50: 280, 100: 380, 250: 540 } as Record<number, number>,
   barracksInterval: { 50: 6.2, 100: 6.0, 250: 6.4 } as Record<number, number>,
-  barracksStatMult: { 50: 1.0, 100: 1.12, 250: 1.28 } as Record<number, number>,
+  barracksStatMult: { 50: 1.0, 100: 1.15, 250: 1.35 } as Record<number, number>,
 };
 
 const RANK_LABELS: Record<Rarity, readonly [string, string, string]> = {
@@ -266,8 +268,6 @@ export function getKeepStats(level: number): { maxHp: number; passiveIncome: num
   };
 }
 
-export function getUnlockedSquadSlots(highestClearedStage: number): number {
-  if (highestClearedStage >= 4) return 4;
-  if (highestClearedStage >= 2) return 3;
-  return 2;
+export function getUnlockedSquadSlots(_highestClearedStage?: number): number {
+  return RARITY_SLOTS.length;
 }

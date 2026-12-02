@@ -9,6 +9,7 @@ import { hapticsEngine } from '../platform/haptics';
 import { RARITY_COLORS } from '../render/palette';
 import type { GachaPullResult, SaveData } from '../types/game';
 import { CoinIcon, CrystalIcon, KeyIcon, UnitBadgeSvg } from './ComicIcons';
+import { UnitRankCrestSvg } from './RankEmblems';
 import { TactileUnitCard } from './TactileUnitCard';
 
 interface ArmoryGachaViewProps {
@@ -87,7 +88,7 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
                   <UnitBadgeSvg
                     unitId={uid}
                     size={64}
-                    rank={owned ? prog.rank : undefined}
+                    rank={owned ? prog.rank : 0}
                   />
                   <span className="text-[10px] font-bold text-amber-200 leading-tight comic-text-stroke">
                     {copy.units[uid].name}
@@ -225,8 +226,6 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
             <div className="p-3.5 grid grid-cols-2 gap-2.5 overflow-y-auto">
               {results.map((r, i) => {
                 const rCol = RARITY_COLORS[r.rarity];
-                // Gacha pool always issues base C / B / A / S frames; manual promotion happens in Squad
-                const baseRankLabel = getUnitRankLabel(r.rarity, 0);
                 return (
                   <TactileUnitCard
                     key={`${r.unitId}_${i}`}
@@ -244,8 +243,12 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
                       <div className="text-xs font-bold text-white leading-tight comic-text-stroke">
                         {copy.units[r.unitId].name}
                       </div>
-                      <div className="text-[10px] font-bold" style={{ color: rCol.text }}>
-                        {copy.rarity[r.rarity]} · {baseRankLabel}
+                      <div
+                        className="text-[10px] font-bold flex items-center justify-center gap-1"
+                        style={{ color: rCol.text }}
+                      >
+                        <span>{copy.rarity[r.rarity]}</span>
+                        <UnitRankCrestSvg rarity={r.rarity} rank={0} size={22} />
                       </div>
                       {r.isNew ? (
                         <span className="text-[10px] font-extrabold text-amber-300">

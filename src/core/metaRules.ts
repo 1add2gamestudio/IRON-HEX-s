@@ -12,17 +12,19 @@ import {
 } from '../data/rewards';
 import { BLACK_MARKET_POOL, GACHA_CONFIG, LEVEL_FUND_REWARDS, type BlackMarketOffer } from '../data/shop';
 import {
-  getUnlockedSquadSlots,
   KEEP_UPGRADE_COINS,
   MAX_KEEP_LEVEL,
   MAX_UNIT_LEVEL,
   MAX_UNIT_RANK,
+  RARITY_SLOTS,
   UNIT_UPGRADE_COINS,
   UNITS,
+  UNITS_BY_RARITY,
 } from '../data/units';
 import type {
   BattleCgTier,
   BattleSnapshot,
+  OwnedUnitProgress,
   RewardGrant,
   SaveData,
   StageDef,
@@ -30,6 +32,32 @@ import type {
   UnitRank,
 } from '../types/game';
 import { resolveBattleCgTier } from './battleCg';
+
+/**
+ * Enforces the 4-Rarity-Slot Squad invariant (1 active unit per unlocked rarity:
+ * Common / Rare / Epic / Legendary), preserving the player's chosen unit for each
+ * rarity and auto-equipping newly unlocked rarities.
+ */
+export function normalizeActiveDeck(
+  activeDeck: readonly UnitId[],
+  units: Record<UnitId, OwnedUnitProgress>
+): UnitId[] {
+  const normalized: UnitId[] = [];
+  for (const rarity of RARITY_SLOTS) {
+    const existing = activeDeck.find(
+      (id) => UNITS[id]?.rarity === rarity && Boolean(units[id]?.unlocked)
+    );
+    if (existing) {
+      normalized.push(existing);
+      continue;
+    }
+    const fallback = UNITS_BY_RARITY[rarity].find((id) => Boolean(units[id]?.unlocked));
+    if (fallback) {
+      normalized.push(fallback);
+    }
+  }
+  return normalized.length > 0 ? normalized : ['trench_warden'];
+}
 
 export function todayStamp(now = Date.now()): string {
   return new Date(now).toISOString().slice(0, 10);
@@ -48,6 +76,7 @@ export function applyRewardGrant(save: SaveData, reward: RewardGrant): SaveData 
       u.level = 1;
       u.rank = 0;
       u.copies = 0;
+      next.activeDeck = normalizeActiveDeck(next.activeDeck, next.units);
     } else {
       const curCopies = u.copies ?? 0;
       if (u.rank + curCopies < MAX_UNIT_RANK) {
@@ -115,20 +144,10 @@ export function upgradeKeep(save: SaveData): SaveData | null {
 export function toggleDeckUnit(save: SaveData, unitId: UnitId): SaveData {
   if (!save.units[unitId]?.unlocked) return save;
   const next = structuredClone(save);
-  const slots = getUnlockedSquadSlots(next.highestClearedStage);
-  const idx = next.activeDeck.indexOf(unitId);
-
-  if (idx >= 0) {
-    if (next.activeDeck.length > 1) {
-      next.activeDeck.splice(idx, 1);
-    }
-    return next;
-  }
-  if (next.activeDeck.length < slots) {
-    next.activeDeck.push(unitId);
-  } else {
-    next.activeDeck[next.activeDeck.length - 1] = unitId;
-  }
+  const targetRarity = UNITS[unitId].rarity;
+  const filtered = next.activeDeck.filter((id) => UNITS[id]?.rarity !== targetRarity);
+  filtered.push(unitId);
+  next.activeDeck = normalizeActiveDeck(filtered, next.units);
   return next;
 }
 

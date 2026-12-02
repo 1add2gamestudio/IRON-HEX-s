@@ -1,4 +1,4 @@
-import { getKeepStats } from '../data/units';
+import { BUILDING_STATS, getKeepStats } from '../data/units';
 import type {
   BattleOutcome,
   BattleSnapshot,
@@ -116,7 +116,7 @@ export class BattleEngine {
     this.tutRightKey = map.rightBarracksKey;
 
     this.playerDeck =
-      opts.save.activeDeck.length > 0 ? [...opts.save.activeDeck] : ['trench_warden', 'rivet_gunner'];
+      opts.save.activeDeck.length > 0 ? [...opts.save.activeDeck] : ['trench_warden'];
     this.unitLevels = Object.fromEntries(
       Object.entries(opts.save.units).map(([id, prog]) => [id, prog.level])
     ) as Record<UnitId, number>;
@@ -232,7 +232,7 @@ export class BattleEngine {
       this.playerGold += res.goldRefund;
       this.events.onSfx?.(res.outcome === 'mine' || res.outcome === 'cache' ? 'coin' : 'flip');
       this.events.onHaptic?.('medium');
-      this.spawnFlipPop(tile, res.outcome);
+      this.spawnFlipPop(tile, res.outcome, res.fallbackBoosted);
     } else {
       this.aiGold += res.goldRefund;
     }
@@ -240,7 +240,24 @@ export class BattleEngine {
     appendBurstParticles(this.particles, tile.x, tile.y, owner === 'player' ? '#69C974' : '#F97316', 10, 'spark', this.rng);
   }
 
-  private spawnFlipPop(tile: HexTile, outcome: string): void {
+  private spawnFlipPop(tile: HexTile, outcome: string, fallbackBoosted?: boolean): void {
+    if (outcome === 'barracks' && tile.cost >= 100) {
+      const bonusPct = Math.round(((BUILDING_STATS.barracksStatMult[tile.cost] ?? 1) - 1) * 100);
+      if (fallbackBoosted && bonusPct > 0) {
+        this.addFloat(tile.x, tile.y - 0.35, `ELITE +${bonusPct}%!`, '#FDE047', 1.25);
+        return;
+      }
+      if (bonusPct > 0) {
+        this.addFloat(
+          tile.x,
+          tile.y - 0.35,
+          `BARRACKS +${bonusPct}%`,
+          tile.cost >= 250 ? '#FDE047' : '#86EFAC',
+          1.15
+        );
+        return;
+      }
+    }
     const labelMap: Record<string, { text: string; color: string }> = {
       mine: { text: '+MINE', color: '#FAD02C' },
       barracks: { text: 'BARRACKS', color: '#86EFAC' },

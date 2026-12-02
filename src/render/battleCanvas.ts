@@ -27,7 +27,7 @@ function getGoldBracket(gold: number): number {
   return 0;
 }
 
-const BAKE_SCALE = 36;
+const MAX_BOARD_TEX_DIM = 2560;
 const BAKE_PAD_WORLD = 2.1;
 
 export class BattleCanvasController {
@@ -63,10 +63,12 @@ export class BattleCanvasController {
   private flippableSet = new Set<string>();
   private flippableTiles: HexTile[] = [];
 
+  private boardBakeScale = 64;
+
   private viewW = 360;
   private viewH = 640;
   private dpr = 1;
-  private dprCap = 1.25;
+  private dprCap = 2.5;
   private slowFrameStreak = 0;
 
   // Interactive camera (world-space focus + zoom + smooth inertia panning)
@@ -198,8 +200,16 @@ export class BattleCanvasController {
   }
 
   private initBoardCanvas(): void {
-    this.boardCanvas.width = Math.ceil(this.boardWorldW * BAKE_SCALE);
-    this.boardCanvas.height = Math.ceil(this.boardWorldH * BAKE_SCALE * 0.87);
+    const deviceDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const targetScale = Math.round(44 * Math.min(2.2, Math.max(1.4, deviceDpr)));
+    const maxScaleW = Math.floor(MAX_BOARD_TEX_DIM / Math.max(1, this.boardWorldW));
+    const maxScaleH = Math.floor(MAX_BOARD_TEX_DIM / Math.max(1, this.boardWorldH * 0.87));
+    this.boardBakeScale = Math.max(48, Math.min(targetScale, maxScaleW, maxScaleH));
+
+    this.boardCanvas.width = Math.ceil(this.boardWorldW * this.boardBakeScale);
+    this.boardCanvas.height = Math.ceil(this.boardWorldH * this.boardBakeScale * 0.87);
+    this.boardCtx.imageSmoothingEnabled = true;
+    this.boardCtx.imageSmoothingQuality = 'high';
   }
 
   private computeFitScale(w: number, h: number): number {
@@ -260,12 +270,12 @@ export class BattleCanvasController {
       const rawDt = Math.min(0.05, Math.max(0, frameMs / 1000));
       this.lastTimestamp = now;
 
-      // Adaptive DPR protection
-      if (!this.paused && this.dpr > 1.02) {
-        if (frameMs > 26 && frameMs < 150) {
+      // Gentle adaptive DPR protection (never drop below crisp 1.5x retina floor!)
+      if (!this.paused && this.dpr > 1.52) {
+        if (frameMs > 30 && frameMs < 150) {
           this.slowFrameStreak++;
-          if (this.slowFrameStreak >= 24) {
-            this.dprCap = 1.0;
+          if (this.slowFrameStreak >= 30) {
+            this.dprCap = Math.max(1.5, Number((this.dprCap - 0.5).toFixed(1)));
             this.slowFrameStreak = 0;
             this.resize();
           }
@@ -345,7 +355,7 @@ export class BattleCanvasController {
     this.canvas.height = pixelH;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = true;
-    this.ctx.imageSmoothingQuality = 'low';
+    this.ctx.imageSmoothingQuality = 'high';
 
     this.backdropCanvas.width = pixelW;
     this.backdropCanvas.height = pixelH;
@@ -429,9 +439,9 @@ export class BattleCanvasController {
     bctx.clearRect(0, 0, this.boardCanvas.width, this.boardCanvas.height);
 
     const bakeCam: CameraTransform = {
-      centerX: -this.boardOriginWx * BAKE_SCALE,
-      centerY: -this.boardOriginWy * BAKE_SCALE * 0.87,
-      scale: BAKE_SCALE,
+      centerX: -this.boardOriginWx * this.boardBakeScale,
+      centerY: -this.boardOriginWy * this.boardBakeScale * 0.87,
+      scale: this.boardBakeScale,
     };
 
     drawStaticIslandCoastline(bctx, this.sortedTiles, bakeCam, topo);

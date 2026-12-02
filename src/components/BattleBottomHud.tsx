@@ -1,5 +1,8 @@
+import { Lock } from 'lucide-react';
 import { memo } from 'react';
+import { RARITY_SLOTS, UNITS } from '../data/units';
 import type { GameCopy } from '../i18n/en';
+import { RARITY_COLORS } from '../render/palette';
 import type { BattleSnapshot, OwnedUnitProgress, SaveData, UnitId } from '../types/game';
 import { AnalogGaugeDial, CoinIcon, UnitBadgeSvg } from './ComicIcons';
 
@@ -18,19 +21,34 @@ const BattleSquadRail = memo(function BattleSquadRail({
   units: Record<UnitId, OwnedUnitProgress>;
   tapToFlipLabel: string;
 }) {
-  if (activeDeck.length === 0) return null;
   return (
     <div className="comic-panel px-2.5 py-1.5 w-full max-w-[376px] flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2 overflow-x-auto">
-        {activeDeck.map((uid) => (
-          <UnitBadgeSvg
-            key={uid}
-            unitId={uid}
-            size={40}
-            xpGauge={units[uid]}
-            disableAnimation
-          />
-        ))}
+      <div className="flex items-center gap-1.5">
+        {RARITY_SLOTS.map((rarity) => {
+          const uid = activeDeck.find((id) => UNITS[id]?.rarity === rarity);
+          const rCol = RARITY_COLORS[rarity];
+          if (uid) {
+            return (
+              <UnitBadgeSvg
+                key={rarity}
+                unitId={uid}
+                size={40}
+                xpGauge={units[uid]}
+                disableAnimation
+              />
+            );
+          }
+          return (
+            <div
+              key={rarity}
+              className="w-10 h-10 rounded-lg bg-[#0C1317] border border-dashed flex items-center justify-center shrink-0 opacity-65"
+              style={{ borderColor: rCol.border }}
+              aria-label={rarity}
+            >
+              <Lock className="w-3.5 h-3.5" style={{ color: rCol.text }} />
+            </div>
+          );
+        })}
       </div>
       <div className="game-gauge px-2 py-1 text-[9.5px] font-bold text-[#FFE59B] max-w-[92px] text-center leading-tight shrink-0">
         {tapToFlipLabel}

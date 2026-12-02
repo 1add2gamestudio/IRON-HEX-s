@@ -1,3 +1,4 @@
+import { normalizeActiveDeck } from '../core/metaRules';
 import { UNIT_LIST } from '../data/units';
 import { DEFAULT_LOCALE } from '../i18n';
 import type { OwnedUnitProgress, SaveData, UnitId } from '../types/game';
@@ -40,7 +41,7 @@ export function createDefaultSave(now = Date.now()): SaveData {
     tutorialSkipped: false,
     metaGuideSkipped: false,
     unlockedCgs: [],
-    activeDeck: ['trench_warden', 'rivet_gunner'],
+    activeDeck: ['trench_warden'],
     units,
     gacha: {
       epicPity: 0,
@@ -110,9 +111,11 @@ export function loadSave(): SaveData {
         };
       }
     }
+    const rawDeck = Array.isArray(parsed.activeDeck) ? parsed.activeDeck : base.activeDeck;
     return {
       ...base,
       ...parsed,
+      activeDeck: normalizeActiveDeck(rawDeck, migratedUnits),
       unlockedCgs: Array.isArray(parsed.unlockedCgs) ? parsed.unlockedCgs : [],
       units: migratedUnits,
       gacha: { ...base.gacha, ...(parsed.gacha ?? {}) },

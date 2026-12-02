@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getAdaptiveAiModifiers } from '../ai';
 import { BattleEngine } from '../battleEngine';
+import { createSquadEntities } from '../battleQueries';
 import {
   computeBuildingDamage,
   computeUnitDamage,
@@ -12,18 +13,26 @@ import { getMineYield, resolveTileFlip } from '../economy';
 import { executeArmoryRequisition, getNextLegendaryRate } from '../gacha';
 import { buildIslandMap, findNextHexOnPath, isAdjacentToOwner } from '../hexMath';
 import {
+  applyRewardGrant,
   canPromoteUnit,
   claimCheckIn,
+  normalizeActiveDeck,
   promoteUnit,
   settleBattleResult,
+  toggleDeckUnit,
   upgradeKeep,
   upgradeUnit,
 } from '../metaRules';
 import { LEVEL_MILESTONES, RANKS } from '../../data/rewards';
 import { formatStageCode, getStageDef, STAGES } from '../../data/stages';
-import { getUnitRankLabel, getUnitScaledStats, MAX_UNIT_LEVEL } from '../../data/units';
+import {
+  BUILDING_STATS,
+  getUnitRankLabel,
+  getUnitScaledStats,
+  MAX_UNIT_LEVEL,
+} from '../../data/units';
 import { createDefaultSave } from '../../services/storage';
-import type { BuildingState, UnitEntity } from '../../types/game';
+import type { BuildingState, UnitEntity, UnitId } from '../../types/game';
 
 test('Checkmate rule: destroying enemy Core Reactor grants immediate victory regardless of tiles', () => {
   const playerKeep: BuildingState = {
@@ -157,12 +166,12 @@ test('Territory painting dyes empty enemy hexes but respects surviving buildings
   assert.equal(enemyTile.owner, 'player');
 });
 
-test('Economy: mystery pity, scaled mine yields (50/100/250g), and all-Gold deck spawns uniformly on 50g barracks', () => {
+test('Economy & 4-Rarity-Slot Squad: drop rates (65/28/7 · 10/55/30/5 · 45/55), downward fallback, elite boost (1.15/1.35)', () => {
   const map = buildIslandMap('rustwater', 2, 1, 1);
   const mysteryTile = [...map.tiles.values()].find((t) => t.intent === 'mystery')!;
   const res = resolveTileFlip(mysteryTile, {
     owner: 'player',
-    deck: ['trench_warden', 'rivet_gunner'],
+    deck: ['trench_warden'],
     playerMineBias: 0.75,
     consecutiveEmptyMystery: 3,
     enemyStatMult: 1,
@@ -175,29 +184,104 @@ test('Economy: mystery pity, scaled mine yields (50/100/250g), and all-Gold deck
   assert.equal(getMineYield(100, false), 32);
   assert.equal(getMineYield(250, false), 52);
 
-  // All-Gold 3-unit deck on 50g barracks should spawn ALL 3 gold units (never locked to slot 0)
-  const goldDeck: UnitEntity['unitId'][] = ['ironclad_mortar', 'siege_dreadnought', 'ash_inquisitor'];
-  const spawned = new Set<string>();
-  const sampleRolls = [0.05, 0.45, 0.85];
-  for (const r of sampleRolls) {
-    const barracksTile = {
-      ...([...map.tiles.values()].find((t) => t.intent === 'barracks' && t.cost === 50)!),
-      revealed: false,
-      building: null,
-    };
-    const flip = resolveTileFlip(barracksTile, {
-      owner: 'player',
-      deck: goldDeck,
-      playerMineBias: 0.75,
-      consecutiveEmptyMystery: 0,
-      enemyStatMult: 1,
-      nextBuildingId: () => 'b_gold',
-      rng: () => r,
-    });
-    assert.equal(flip.outcome, 'barracks');
-    if (flip.unitId) spawned.add(flip.unitId);
-  }
-  assert.equal(spawned.size, 3);
+  // 4-Rarity-Slot Squad rules: default save has 1 Common unit; swapping same rarity replaces it;
+  // unlocking a new rarity auto-equips it into that rarity's slot.
+  const baseSave = createDefaultSave();
+  assert.deepEqual(baseSave.activeDeck, ['trench_warden']);
+  const swappedCommon = toggleDeckUnit(baseSave, 'rivet_gunner');
+  assert.deepEqual(swappedCommon.activeDeck, ['rivet_gunner']);
+  const withRare = applyRewardGrant(swappedCommon, { unitId: 'cinder_trooper' });
+  assert.deepEqual(withRare.activeDeck, ['rivet_gunner', 'cinder_trooper']);
+  const normalizedLegacy = normalizeActiveDeck(
+    ['trench_warden', 'rivet_gunner', 'cinder_trooper'],
+    withRare.units
+  );
+  assert.deepEqual(normalizedLegacy, ['trench_warden', 'cinder_trooper']);
+
+  // Verify exact barracks tier roll thresholds on a full 4-rarity deck
+  const fullDeck: UnitId[] = [
+    'trench_warden',
+    'piston_lancer',
+    'aegis_automaton',
+    'siege_dreadnought',
+  ];
+  const baseBarracks = [...map.tiles.values()].find((t) => t.intent === 'barracks')!;
+  const rollBarracks = (cost: 50 | 100 | 250, roll: number, deck: UnitId[] = fullDeck) =>
+    resolveTileFlip(
+      { ...baseBarracks, cost, revealed: false, building: null },
+      {
+        owner: 'player',
+        deck,
+        playerMineBias: 0.75,
+        consecutiveEmptyMystery: 0,
+        enemyStatMult: 1,
+        nextBuildingId: () => 'b_roll',
+        rng: () => roll,
+      }
+    );
+
+  // 50g: 65% common / 28% rare / 7% epic
+  assert.equal(rollBarracks(50, 0.05).unitId, 'aegis_automaton');
+  assert.equal(rollBarracks(50, 0.2).unitId, 'piston_lancer');
+  assert.equal(rollBarracks(50, 0.5).unitId, 'trench_warden');
+
+  // 100g: 10% common / 55% rare / 30% epic / 5% legendary
+  assert.equal(rollBarracks(100, 0.02).unitId, 'siege_dreadnought');
+  assert.equal(rollBarracks(100, 0.2).unitId, 'aegis_automaton');
+  assert.equal(rollBarracks(100, 0.6).unitId, 'piston_lancer');
+  assert.equal(rollBarracks(100, 0.95).unitId, 'trench_warden');
+
+  // 250g: 45% epic / 55% legendary
+  assert.equal(rollBarracks(250, 0.5).unitId, 'siege_dreadnought');
+  assert.equal(rollBarracks(250, 0.6).unitId, 'aegis_automaton');
+
+  // Strictly downward fallback + fallbackBoosted flag when higher rarities are unowned
+  const earlyDeck: UnitId[] = ['trench_warden', 'cinder_trooper'];
+  const fallback250 = rollBarracks(250, 0.1, earlyDeck);
+  assert.equal(fallback250.unitId, 'cinder_trooper');
+  assert.equal(fallback250.fallbackBoosted, true);
+
+  const commonOnlyFallback = rollBarracks(100, 0.02, ['trench_warden']);
+  assert.equal(commonOnlyFallback.unitId, 'trench_warden');
+  assert.equal(commonOnlyFallback.fallbackBoosted, true);
+
+  // Barracks elite stat multipliers: 50g=1.0, 100g=1.15, 250g=1.35
+  assert.equal(BUILDING_STATS.barracksStatMult[50], 1.0);
+  assert.equal(BUILDING_STATS.barracksStatMult[100], 1.15);
+  assert.equal(BUILDING_STATS.barracksStatMult[250], 1.35);
+
+  const sq50 = createSquadEntities({
+    tile: baseBarracks,
+    owner: 'player',
+    unitId: 'trench_warden',
+    unitLevel: 1,
+    barracksTier: 50,
+    enemyStatMult: 1,
+    nextId: () => 'u50',
+    rng: () => 0.5,
+  })[0];
+  const sq100 = createSquadEntities({
+    tile: baseBarracks,
+    owner: 'player',
+    unitId: 'trench_warden',
+    unitLevel: 1,
+    barracksTier: 100,
+    enemyStatMult: 1,
+    nextId: () => 'u100',
+    rng: () => 0.5,
+  })[0];
+  const sq250 = createSquadEntities({
+    tile: baseBarracks,
+    owner: 'player',
+    unitId: 'trench_warden',
+    unitLevel: 1,
+    barracksTier: 250,
+    enemyStatMult: 1,
+    nextId: () => 'u250',
+    rng: () => 0.5,
+  })[0];
+  assert.equal(sq100.maxHp, Math.round(sq50.maxHp * 1.15));
+  assert.equal(sq250.maxHp, Math.round(sq50.maxHp * 1.35));
 });
 
 test('Gacha rules: base frame drops, duplicate copies stored for manual Squad promotion, and overflow refund', () => {

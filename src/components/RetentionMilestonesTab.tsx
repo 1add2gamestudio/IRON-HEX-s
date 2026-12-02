@@ -8,85 +8,8 @@ import { audioEngine } from '../platform/audio';
 import { hapticsEngine } from '../platform/haptics';
 import type { BattleCgTier, SaveData } from '../types/game';
 import { CoinIcon, CoreIcon, CrystalIcon, LobbyEmblemIcon } from './ComicIcons';
+import { RankMedalSvg } from './RankEmblems';
 import { ForgedActionBtn, RewardInline } from './RetentionTabs';
-
-const RANK_PALETTES = [
-  { rim: '#94A3B8', fill: '#334155', core: '#CBD5E1', accent: '#64748B', chevrons: 1 },
-  { rim: '#38BDF8', fill: '#1E3A5F', core: '#BAE6FD', accent: '#0284C7', chevrons: 2 },
-  { rim: '#FBBF24', fill: '#5C3A0E', core: '#FEF08A', accent: '#D97706', chevrons: 3 },
-  { rim: '#C084FC', fill: '#3B175E', core: '#F3E8FF', accent: '#9333EA', chevrons: 3 },
-  { rim: '#F59E0B', fill: '#641E0A', core: '#FFF7B2', accent: '#EF4444', chevrons: 4 },
-] as const;
-
-function RankMedalSvg({
-  rankIndex,
-  size = 40,
-  locked = false,
-}: {
-  rankIndex: number;
-  size?: number;
-  locked?: boolean;
-}) {
-  const pal = RANK_PALETTES[Math.min(RANK_PALETTES.length - 1, Math.max(0, rankIndex))];
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      className={locked ? 'opacity-60 grayscale-[0.55]' : ''}
-      aria-hidden="true"
-    >
-      {/* Forged Hex Shield */}
-      <polygon
-        points="32,4 56,16 56,42 32,60 8,42 8,16"
-        fill={pal.fill}
-        stroke="#090D0F"
-        strokeWidth="3.5"
-      />
-      <polygon
-        points="32,8 52,18 52,40 32,55 12,40 12,18"
-        fill="none"
-        stroke={pal.rim}
-        strokeWidth="2.4"
-      />
-      {/* Side Industrial Wings for Captain+ */}
-      {rankIndex >= 2 && (
-        <>
-          <polygon points="4,20 12,24 12,35 4,31" fill={pal.rim} stroke="#090D0F" strokeWidth="2" />
-          <polygon points="60,20 52,24 52,35 60,31" fill={pal.rim} stroke="#090D0F" strokeWidth="2" />
-        </>
-      )}
-      {/* Crown Star for Foundry Lord & Ash Sovereign */}
-      {rankIndex >= 3 && (
-        <polygon
-          points="32,12 34.8,18.2 41.5,18.8 36.4,23.2 38,29.8 32,26.3 26,29.8 27.6,23.2 22.5,18.8 29.2,18.2"
-          fill={pal.core}
-          stroke="#090D0F"
-          strokeWidth="1.8"
-        />
-      )}
-      {/* Chevrons */}
-      {Array.from({ length: pal.chevrons }).map((_, idx) => {
-        const y = rankIndex >= 3 ? 35 + idx * 6.5 : 22 + idx * 8.5;
-        return (
-          <path
-            key={idx}
-            d={`M19 ${y} L32 ${y + 7} L45 ${y}`}
-            fill="none"
-            stroke={idx === 0 ? pal.core : pal.rim}
-            strokeWidth="3.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        );
-      })}
-      {/* Rivet Bolts */}
-      <circle cx="16" cy="20" r="1.8" fill={pal.core} />
-      <circle cx="48" cy="20" r="1.8" fill={pal.core} />
-      <circle cx="32" cy="51" r="2" fill={pal.core} />
-    </svg>
-  );
-}
 
 export function AchievementsAndMilestonesPanel({
   mode,
@@ -349,8 +272,8 @@ export function AchievementsAndMilestonesPanel({
               }}
               className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
             >
-              <div className="game-gauge w-11 h-11 flex items-center justify-center shrink-0 group-hover:brightness-115">
-                <RankMedalSvg rankIndex={curRank} size={36} />
+              <div className="game-gauge w-12 h-12 flex items-center justify-center shrink-0 group-hover:brightness-115">
+                <RankMedalSvg rankIndex={curRank} size={42} />
               </div>
               <div className="min-w-0">
                 <div className="font-display text-base font-extrabold text-[#FFE59B] comic-text-stroke leading-tight tracking-wide">
@@ -405,9 +328,9 @@ export function AchievementsAndMilestonesPanel({
                   setInspectRankIdx(r.index);
                 }}
                 aria-label={`${copy.retention.rankDetailTitle}: ${copy.ranks[r.index]}`}
-                className="relative w-11 h-11 rounded bg-[#0B1318] border border-amber-400/30 flex items-center justify-center shrink-0 cursor-pointer hover:border-amber-300 transition-colors"
+                className="relative w-12 h-12 rounded bg-[#0B1318] border border-amber-400/30 flex items-center justify-center shrink-0 cursor-pointer hover:border-amber-300 transition-colors"
               >
-                <RankMedalSvg rankIndex={r.index} size={36} locked={!unlocked} />
+                <RankMedalSvg rankIndex={r.index} size={42} locked={!unlocked} />
               </button>
 
               <div className="flex-1 min-w-0 space-y-1">
@@ -592,10 +515,10 @@ export function AchievementsAndMilestonesPanel({
             </div>
 
             <div className="flex flex-col items-center gap-2 pt-1">
-              <div className="game-gauge w-24 h-24 flex items-center justify-center">
+              <div className="game-gauge w-28 h-28 flex items-center justify-center">
                 <RankMedalSvg
                   rankIndex={inspectedRank.index}
-                  size={78}
+                  size={100}
                   locked={save.trophies < inspectedRank.trophiesRequired}
                 />
               </div>
@@ -676,7 +599,7 @@ export function AchievementsAndMilestonesPanel({
                 >
                   <RankMedalSvg
                     rankIndex={rk.index}
-                    size={26}
+                    size={30}
                     locked={save.trophies < rk.trophiesRequired}
                   />
                 </button>

@@ -113,11 +113,11 @@ export function ArtStyleGalleryModal({ locale, onClose }: ArtStyleGalleryModalPr
   return (
     <div
       onClick={onClose}
-      className="absolute inset-0 z-40 bg-black/84 flex items-end sm:items-center justify-center p-3 safe-pb"
+      className="absolute inset-0 z-40 bg-black/84 flex items-center justify-center p-3 safe-pt safe-pb"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="comic-panel-brass rounded-2xl w-full max-w-[405px] max-h-[88vh] flex flex-col overflow-hidden"
+        className="comic-panel-brass rounded-2xl w-full max-w-[405px] max-h-[82vh] flex flex-col overflow-hidden"
       >
         {/* Balanced 3-Column Header with Top-Right Close Button */}
         <div className="px-3 py-2.5 border-b border-white/10 grid grid-cols-[2rem_1fr_2rem] items-center gap-2">

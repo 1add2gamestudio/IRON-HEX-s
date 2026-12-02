@@ -176,20 +176,33 @@ export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: bo
   processList(ctx.enemyBuildings, ctx.playerBuildings);
 }
 
+function steerAngle(current: number, target: number, maxStep: number): number {
+  let diff = target - current;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) <= maxStep ? target : current + Math.sign(diff) * maxStep;
+}
+
 export function stepUnits(ctx: BattleSimContext, dt: number): void {
   const units = ctx.units;
   for (let i = 0; i < units.length; i++) {
     const u = units[i];
     if (u.dead) continue;
     const def = UNITS[u.unitId];
+    const defaultAngle = u.owner === 'player' ? -Math.PI / 2 : Math.PI / 2;
+    if (u.aimAngle === undefined) u.aimAngle = defaultAngle;
+    if (u.hullAngle === undefined) u.hullAngle = defaultAngle;
     if (u.cooldown > 0) u.cooldown = Math.max(0, u.cooldown - dt);
-    if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt * 4);
+    if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt * 3.6);
     if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 6);
     if (u.speedBuffTimer > 0) u.speedBuffTimer = Math.max(0, u.speedBuffTimer - dt);
 
     if (def.healsAllies) {
       const ally = findInjuredAlly(units, u, def.range);
       if (ally) {
+        u.isMoving = false;
+        const healAng = Math.atan2(ally.y - u.y, ally.x - u.x);
+        u.aimAngle = steerAngle(u.aimAngle, healAng, 12 * dt);
         if (u.cooldown <= 0) {
           u.cooldown = def.attackCooldown * (u.attackCooldownMult ?? 1);
           u.attackAnim = 1;
@@ -249,12 +262,24 @@ export function stepUnits(ctx: BattleSimContext, dt: number): void {
       : findNearestEnemyUnit(units, u.x, u.y, u.owner, def.range + 0.12);
 
     if (enemyUnit) {
+      u.isMoving = false;
+      const targetAng = Math.atan2(enemyUnit.y - u.y, enemyUnit.x - u.x);
+      u.aimAngle = steerAngle(u.aimAngle, targetAng, 12 * dt);
+      u.facing = u.owner === 'player'
+        ? Math.sin(u.aimAngle) <= 0.35 ? -1 : 1
+        : Math.sin(u.aimAngle) >= -0.35 ? 1 : -1;
       if (u.cooldown <= 0) performUnitAttack(ctx, u, enemyUnit, null);
       continue;
     }
 
     const enemyBldgTile = findNearestEnemyBuilding(opposingBuildings, u, def.range + 0.52);
     if (enemyBldgTile) {
+      u.isMoving = false;
+      const targetAng = Math.atan2(enemyBldgTile.y - u.y, enemyBldgTile.x - u.x);
+      u.aimAngle = steerAngle(u.aimAngle, targetAng, 12 * dt);
+      u.facing = u.owner === 'player'
+        ? Math.sin(u.aimAngle) <= 0.35 ? -1 : 1
+        : Math.sin(u.aimAngle) >= -0.35 ? 1 : -1;
       if (u.cooldown <= 0) performUnitAttack(ctx, u, null, enemyBldgTile);
       continue;
     }
@@ -344,9 +369,20 @@ function advanceUnitAndPaint(
         u.goalTimer = 0;
       }
     }
-    u.walkPhase += dt * (7 + spd * 6);
-    u.facing = dy <= 0 ? -1 : 1;
+    u.isMoving = true;
+    const moveAng = Math.atan2(dy, dx);
+    const curHull = u.hullAngle ?? (u.owner === 'player' ? -Math.PI / 2 : Math.PI / 2);
+    const curAim = u.aimAngle ?? curHull;
+    u.hullAngle = steerAngle(curHull, moveAng, 8.5 * dt);
+    u.aimAngle = steerAngle(curAim, moveAng, 9.5 * dt);
+    u.walkPhase += dt * (6.2 + spd * 5.8);
+    // Keep player units consistently in rear view when advancing north, enemy units in front view advancing south
+    u.facing =
+      u.owner === 'player'
+        ? Math.sin(u.hullAngle) <= 0.28 ? -1 : 1
+        : Math.sin(u.hullAngle) >= -0.28 ? 1 : -1;
   } else {
+    u.isMoving = false;
     u.goalTimer = 0;
   }
 

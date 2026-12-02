@@ -275,18 +275,17 @@ export default function App() {
                   onClaimLevelFund={actions.claimLevelFund}
                 />
               )}
+              {/* Compact New Player Meta Guide aligned beside Lobby Art Styles badge */}
+              {showMetaGuide && guideStep && (
+                <MetaGuideBanner
+                  step={guideStep}
+                  activeTab={tab}
+                  copy={copy}
+                  onAction={handleMetaGuideAction}
+                  onSkip={() => actions.updateSave((s) => ({ ...s, metaGuideSkipped: true }))}
+                />
+              )}
             </main>
-
-            {/* Out-of-Battle New Player Meta Guide (Upgrade -> Armory Pull -> First Battle -> Starter Rewards) */}
-            {showMetaGuide && guideStep && (
-              <MetaGuideBanner
-                step={guideStep}
-                activeTab={tab}
-                copy={copy}
-                onAction={handleMetaGuideAction}
-                onSkip={() => actions.updateSave((s) => ({ ...s, metaGuideSkipped: true }))}
-              />
-            )}
 
             {/* Real Hand-Painted 3D Cast-Iron & Molten-Brass 4-Tab Command Dock */}
             <nav className="absolute bottom-0 inset-x-0 z-30 iron-bar-rail border-t-[3px] border-[#B5883B] px-1.5 pt-1.5 safe-pb grid grid-cols-4 gap-1">

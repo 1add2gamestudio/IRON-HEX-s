@@ -1,4 +1,4 @@
-import { getUnitScaledStats, UNITS } from '../data/units';
+import { BUILDING_STATS, getUnitScaledStats, UNITS } from '../data/units';
 import type { HexTile, Particle, UnitEntity, UnitId } from '../types/game';
 import { findNearestTileKey } from './hexMath';
 
@@ -167,8 +167,7 @@ export function createSquadEntities(params: {
     unitLevel,
     owner === 'player' ? unitRank : 0
   );
-  const tierMult =
-    barracksTier >= 250 ? 1.28 : barracksTier >= 100 ? 1.12 : 1.0;
+  const tierMult = BUILDING_STATS.barracksStatMult[barracksTier] ?? 1.0;
   const mult = (owner === 'enemy' ? enemyStatMult : 1) * tierMult;
   const laneBias = tile.x < -0.5 ? -1 : tile.x > 0.5 ? 1 : 0;
 
@@ -189,6 +188,9 @@ export function createSquadEntities(params: {
       hitFlash: 0,
       walkPhase: rng() * Math.PI * 2,
       facing: owner === 'player' ? -1 : 1,
+      aimAngle: owner === 'player' ? -Math.PI / 2 : Math.PI / 2,
+      hullAngle: owner === 'player' ? -Math.PI / 2 : Math.PI / 2,
+      isMoving: false,
       laneBias,
       dead: false,
       speedBuffTimer: 0,

@@ -6,6 +6,7 @@ export interface FlipResolution {
   building: BuildingState | null;
   goldRefund: number;
   unitId?: UnitId;
+  fallbackBoosted?: boolean;
 }
 
 export interface EconomyContext {
@@ -20,42 +21,65 @@ export interface EconomyContext {
 
 const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 
-function pickUnitForTier(tier: TileCost, deck: UnitId[], rng: () => number): UnitId {
-  const safeDeck = deck.length > 0 ? deck : (['trench_warden', 'rivet_gunner'] as UnitId[]);
+function pickUnitForTier(
+  tier: TileCost,
+  deck: UnitId[],
+  rng: () => number
+): { unitId: UnitId; fallbackBoosted: boolean } {
+  const safeDeck = deck.length > 0 ? deck : (['trench_warden'] as UnitId[]);
   const roll = rng();
   let targetRarity: Rarity = 'common';
 
   // Exact tier drop probabilities:
-  // 50g:  70% common / 25% rare / 5% epic
-  // 100g: 10% common / 62% rare / 28% epic
-  // 250g: 55% epic / 45% legendary
+  // 50g:  65% common / 28% rare / 7% epic
+  // 100g: 10% common / 55% rare / 30% epic / 5% legendary
+  // 250g: 45% epic / 55% legendary
   if (tier === 250) {
-    targetRarity = roll < 0.45 ? 'legendary' : 'epic';
+    targetRarity = roll < 0.55 ? 'legendary' : 'epic';
   } else if (tier === 100) {
-    if (roll < 0.28) targetRarity = 'epic';
+    if (roll < 0.05) targetRarity = 'legendary';
+    else if (roll < 0.35) targetRarity = 'epic';
     else if (roll < 0.9) targetRarity = 'rare';
     else targetRarity = 'common';
   } else {
-    if (roll < 0.05) targetRarity = 'epic';
-    else if (roll < 0.3) targetRarity = 'rare';
+    if (roll < 0.07) targetRarity = 'epic';
+    else if (roll < 0.35) targetRarity = 'rare';
     else targetRarity = 'common';
   }
 
-  // Match requested rarity inside deck, or uniformly pick among ALL tied closest-rarity deck units!
+  // 1. Exact rarity match in deck
   const exact = safeDeck.filter((id) => UNITS[id].rarity === targetRarity);
   if (exact.length > 0) {
-    return exact[Math.floor(rng() * exact.length)];
+    return {
+      unitId: exact[Math.floor(rng() * exact.length)],
+      fallbackBoosted: false,
+    };
   }
+
+  // 2. Strictly downward fallback to highest unlocked rarity below targetRarity
   const targetIdx = RARITY_ORDER.indexOf(targetRarity);
-  let minDist = Infinity;
-  for (let i = 0; i < safeDeck.length; i++) {
-    const d = Math.abs(RARITY_ORDER.indexOf(UNITS[safeDeck[i]].rarity) - targetIdx);
-    if (d < minDist) minDist = d;
+  for (let idx = targetIdx - 1; idx >= 0; idx--) {
+    const lowerMatches = safeDeck.filter((id) => UNITS[id].rarity === RARITY_ORDER[idx]);
+    if (lowerMatches.length > 0) {
+      return {
+        unitId: lowerMatches[Math.floor(rng() * lowerMatches.length)],
+        fallbackBoosted: true,
+      };
+    }
   }
-  const closest = safeDeck.filter(
-    (id) => Math.abs(RARITY_ORDER.indexOf(UNITS[id].rarity) - targetIdx) === minDist
-  );
-  return closest[Math.floor(rng() * closest.length)];
+
+  // 3. Safety fallback if deck only has rarities higher than rolled
+  for (let idx = targetIdx + 1; idx < RARITY_ORDER.length; idx++) {
+    const higherMatches = safeDeck.filter((id) => UNITS[id].rarity === RARITY_ORDER[idx]);
+    if (higherMatches.length > 0) {
+      return {
+        unitId: higherMatches[Math.floor(rng() * higherMatches.length)],
+        fallbackBoosted: false,
+      };
+    }
+  }
+
+  return { unitId: safeDeck[0], fallbackBoosted: false };
 }
 
 function makeBuilding(
@@ -135,12 +159,13 @@ export function resolveTileFlip(tile: HexTile, ctx: EconomyContext): FlipResolut
       };
     }
     if (rewardRoll < mineCut + 0.44) {
-      const unitId = pickUnitForTier(50, ctx.deck, ctx.rng);
+      const picked = pickUnitForTier(50, ctx.deck, ctx.rng);
       return {
         outcome: 'barracks',
-        building: makeBuilding('barracks', ctx.owner, 50, ctx.enemyStatMult, ctx.nextBuildingId, unitId),
+        building: makeBuilding('barracks', ctx.owner, 50, ctx.enemyStatMult, ctx.nextBuildingId, picked.unitId),
         goldRefund: 0,
-        unitId,
+        unitId: picked.unitId,
+        fallbackBoosted: picked.fallbackBoosted,
       };
     }
     if (rewardRoll < mineCut + 0.62) {
@@ -170,12 +195,13 @@ export function resolveTileFlip(tile: HexTile, ctx: EconomyContext): FlipResolut
     };
   }
 
-  const unitId = pickUnitForTier(tile.cost, ctx.deck, ctx.rng);
+  const picked = pickUnitForTier(tile.cost, ctx.deck, ctx.rng);
   return {
     outcome: 'barracks',
-    building: makeBuilding('barracks', ctx.owner, tile.cost, ctx.enemyStatMult, ctx.nextBuildingId, unitId),
+    building: makeBuilding('barracks', ctx.owner, tile.cost, ctx.enemyStatMult, ctx.nextBuildingId, picked.unitId),
     goldRefund: 0,
-    unitId,
+    unitId: picked.unitId,
+    fallbackBoosted: picked.fallbackBoosted,
   };
 }
 

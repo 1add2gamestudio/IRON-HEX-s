@@ -157,8 +157,8 @@ export function RetentionModal(props: RetentionModalProps) {
   };
 
   return (
-    <div className="absolute inset-0 z-40 bg-black/82 flex items-end sm:items-center justify-center p-3 safe-pb">
-      <div className="comic-panel-brass rounded-2xl w-full max-w-[395px] max-h-[86vh] flex flex-col overflow-hidden">
+    <div className="absolute inset-0 z-40 bg-black/82 flex items-center justify-center p-3 safe-pt safe-pb">
+      <div className="comic-panel-brass rounded-2xl w-full max-w-[395px] max-h-[82vh] flex flex-col overflow-hidden">
         <div className="px-3 py-2.5 border-b border-white/10 grid grid-cols-[2rem_1fr_2rem] items-center gap-2">
           <span aria-hidden="true" className="w-8 h-8" />
           <div className="flex items-center justify-center gap-2 min-w-0">
@@ -184,7 +184,13 @@ export function RetentionModal(props: RetentionModalProps) {
 
         <div className="p-3.5 overflow-y-auto space-y-3">
           {activeTab === 'checkin' && (
-            <CheckInPanel save={save} copy={copy} ready={checkInReady} onClaim={props.onClaimCheckIn} />
+            <CheckInPanel
+              save={save}
+              copy={copy}
+              ready={checkInReady}
+              onClaim={props.onClaimCheckIn}
+              onClose={onClose}
+            />
           )}
           {activeTab === 'tasks' && (
             <TasksPanel
@@ -217,6 +223,7 @@ export function RetentionModal(props: RetentionModalProps) {
               landedIdx={landedSlotIdx}
               wheelPrize={wheelPrize}
               onSpin={handleSpin}
+              onClose={onClose}
             />
           )}
           {(activeTab === 'achievements' || activeTab === 'milestones') && (

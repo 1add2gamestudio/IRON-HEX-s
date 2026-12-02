@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   CHECK_IN_REWARDS,
   DAILY_CHEST_REWARD,
@@ -41,6 +42,7 @@ export function ForgedActionBtn({
   labelLocked,
   fullWidth = false,
   onClick,
+  onClaimedClick,
 }: {
   ready: boolean;
   claimed: boolean;
@@ -49,18 +51,25 @@ export function ForgedActionBtn({
   labelLocked?: string;
   fullWidth?: boolean;
   onClick: () => void;
+  onClaimedClick?: () => void;
 }) {
+  const canDismissClaimed = !ready && claimed && Boolean(onClaimedClick);
   const stateClass = ready
     ? 'comic-btn-hazard cursor-pointer'
     : claimed
-      ? 'comic-btn-stamped cursor-default'
+      ? canDismissClaimed
+        ? 'comic-btn-stamped cursor-pointer hover:brightness-110 active:translate-y-0.5'
+        : 'comic-btn-stamped cursor-default'
       : 'comic-btn-locked cursor-not-allowed';
 
   return (
     <button
       type="button"
-      disabled={!ready}
-      onClick={onClick}
+      disabled={!ready && !canDismissClaimed}
+      onClick={() => {
+        if (ready) onClick();
+        else if (canDismissClaimed) onClaimedClick?.();
+      }}
       className={`${fullWidth ? 'w-full py-2.5 text-sm' : 'px-3 py-1.5 text-[11px] shrink-0'} font-black tracking-wide whitespace-nowrap flex items-center justify-center gap-1 ${stateClass}`}
     >
       {claimed && !ready && (
@@ -78,12 +87,35 @@ export function CheckInPanel({
   copy,
   ready,
   onClaim,
+  onClose,
 }: {
   save: SaveData;
   copy: GameCopy;
   ready: boolean;
   onClaim: () => void;
+  onClose: () => void;
 }) {
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const closeImmediately = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    audioEngine.play('click');
+    hapticsEngine.trigger('light');
+    onClose();
+  };
+
   return (
     <div className="space-y-3">
       {/* Heavy Forged Header Plaque */}
@@ -173,7 +205,15 @@ export function CheckInPanel({
           audioEngine.play('victory');
           hapticsEngine.trigger('success');
           onClaim();
+          if (closeTimerRef.current !== null) {
+            window.clearTimeout(closeTimerRef.current);
+          }
+          closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
+            onClose();
+          }, 420);
         }}
+        onClaimedClick={closeImmediately}
       />
     </div>
   );

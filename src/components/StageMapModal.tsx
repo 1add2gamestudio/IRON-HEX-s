@@ -14,8 +14,8 @@ interface StageMapModalProps {
 
 export function StageMapModal({ save, copy, onSelectStage, onClose }: StageMapModalProps) {
   return (
-    <div className="absolute inset-0 z-40 bg-black/80 flex items-end sm:items-center justify-center p-3 safe-pb">
-      <div className="comic-panel-brass rounded-2xl w-full max-w-[390px] max-h-[86vh] flex flex-col overflow-hidden">
+    <div className="absolute inset-0 z-40 bg-black/80 flex items-center justify-center p-3 safe-pt safe-pb">
+      <div className="comic-panel-brass rounded-2xl w-full max-w-[390px] max-h-[82vh] flex flex-col overflow-hidden">
         <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
           <h2 className="font-display text-xl font-extrabold text-amber-300 tracking-wide">
             {copy.lobby.selectStage} (1-1 ~ 4-5)

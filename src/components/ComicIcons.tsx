@@ -1,40 +1,11 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useState } from 'react';
-import { getUnitRankLabel, MAX_UNIT_RANK, UNITS } from '../data/units';
+import { UNITS } from '../data/units';
 import { RARITY_COLORS } from '../render/palette';
 import { spriteAtlas } from '../render/spriteAtlas';
-import type { OwnedUnitProgress, Rarity, UnitId, UnitRank } from '../types/game';
+import type { OwnedUnitProgress, UnitId, UnitRank } from '../types/game';
+import { UnitRankCrestSvg } from './RankEmblems';
 import { UnitXpGauge } from './UnitXpGauge';
-
-const RANK_STAMP_STYLE: Record<
-  Rarity,
-  { bg: string; border: string; text: string; maxGlow: string }
-> = {
-  common: {
-    bg: 'linear-gradient(180deg, #475569 0%, #1E293B 100%)',
-    border: '#CBD5E1',
-    text: '#F8FAFC',
-    maxGlow: '0 0 8px rgba(226, 232, 240, 0.65)',
-  },
-  rare: {
-    bg: 'linear-gradient(180deg, #0284C7 0%, #0C4A6E 100%)',
-    border: '#7DD3FC',
-    text: '#E0F2FE',
-    maxGlow: '0 0 9px rgba(56, 189, 248, 0.78)',
-  },
-  epic: {
-    bg: 'linear-gradient(180deg, #9333EA 0%, #4C1D95 100%)',
-    border: '#E9D5FF',
-    text: '#FAF5FF',
-    maxGlow: '0 0 10px rgba(192, 132, 252, 0.82)',
-  },
-  legendary: {
-    bg: 'linear-gradient(180deg, #F59E0B 0%, #92400E 100%)',
-    border: '#FEF08A',
-    text: '#FFFBEB',
-    maxGlow: '0 0 12px rgba(250, 204, 21, 0.92)',
-  },
-};
 
 export function CoinIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -418,10 +389,15 @@ export function UnitBadgeSvg({
       : xpGauge?.unlocked
         ? xpGauge.rank
         : undefined;
-  const rankLabel =
-    effectiveRank !== undefined ? getUnitRankLabel(def.rarity, effectiveRank) : null;
-  const rankStyle = RANK_STAMP_STYLE[def.rarity];
-  const isMaxRank = effectiveRank !== undefined && effectiveRank >= MAX_UNIT_RANK;
+  const crestWidth = size <= 38 ? 24 : size <= 46 ? 27 : size <= 56 ? 32 : 36;
+  const crestOffsetClass =
+    size <= 38
+      ? '-top-[6px] -right-[7px]'
+      : size <= 46
+        ? '-top-[7px] -right-[8px]'
+        : size <= 56
+          ? '-top-[8px] -right-[9px]'
+          : '-top-[9px] -right-[10px]';
 
   const coreHaloShadow =
     def.rarity === 'legendary'
@@ -630,24 +606,10 @@ export function UnitBadgeSvg({
         )}
       </div>
 
-      {/* Top-Right Forged Rank Stamp (C/C+/C++ ... S/SS/SSS) */}
-      {!compact && rankLabel && (
-        <span
-          className="pointer-events-none absolute -top-[5px] -right-[5px] z-[8] px-[4px] py-[1.5px] rounded-[4px] font-display font-black leading-none tracking-tight select-none"
-          style={{
-            fontSize: size <= 48 ? '9px' : '10px',
-            background: rankStyle.bg,
-            color: rankStyle.text,
-            border: isMaxRank
-              ? `1.5px solid #FEF08A`
-              : `1.5px solid ${rankStyle.border}`,
-            boxShadow: `${
-              isMaxRank ? `${rankStyle.maxGlow}, ` : ''
-            }0 2px 0 #05080A, 0 3px 6px rgba(0,0,0,0.85)`,
-            textShadow: '0 1px 1.5px rgba(0,0,0,0.92)',
-          }}
-        >
-          {rankLabel}
+      {/* Top-Right Winged-Star Rank Crest (C/C+/C++ ... S/SS/SSS) */}
+      {!compact && effectiveRank !== undefined && (
+        <span className={`pointer-events-none absolute ${crestOffsetClass} z-[8]`}>
+          <UnitRankCrestSvg rarity={def.rarity} rank={effectiveRank} size={crestWidth} />
         </span>
       )}
       </div>

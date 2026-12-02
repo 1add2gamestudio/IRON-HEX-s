@@ -1,5 +1,7 @@
 import { WHEEL_SLICES } from '../data/rewards';
 import type { GameCopy } from '../i18n/en';
+import { audioEngine } from '../platform/audio';
+import { hapticsEngine } from '../platform/haptics';
 import type { RewardGrant } from '../types/game';
 import { LobbyEmblemIcon } from './ComicIcons';
 import { ForgedActionBtn, RewardInline } from './RetentionTabs';
@@ -20,6 +22,7 @@ interface WheelGridPanelProps {
   landedIdx: number | null;
   wheelPrize: RewardGrant | null;
   onSpin: (useAd: boolean) => void;
+  onClose: () => void;
 }
 
 export function WheelGridPanel({
@@ -32,8 +35,14 @@ export function WheelGridPanel({
   landedIdx,
   wheelPrize,
   onSpin,
+  onClose,
 }: WheelGridPanelProps) {
-  const canCenterSpin = !isSpinning && (freeSpinReady || adSpinReady);
+  const handleDismiss = () => {
+    if (isSpinning) return;
+    audioEngine.play('click');
+    hapticsEngine.trigger('light');
+    onClose();
+  };
 
   return (
     <div className="space-y-3 text-center">
@@ -55,10 +64,11 @@ export function WheelGridPanel({
               <button
                 key="wheel-center"
                 type="button"
-                disabled={!canCenterSpin}
+                disabled={isSpinning}
                 onClick={() => {
                   if (freeSpinReady) onSpin(false);
                   else if (adSpinReady) onSpin(true);
+                  else handleDismiss();
                 }}
                 className={`min-h-[70px] w-full px-1.5 py-2 flex flex-col items-center justify-center gap-0.5 font-black text-[11px] leading-tight tracking-wide ${
                   isSpinning
@@ -67,7 +77,7 @@ export function WheelGridPanel({
                       ? 'comic-btn-hazard cursor-pointer'
                       : adSpinReady
                         ? 'comic-btn-steel text-amber-200 cursor-pointer'
-                        : 'comic-btn-stamped cursor-default'
+                        : 'comic-btn-stamped cursor-pointer hover:brightness-110 active:translate-y-0.5'
                 }`}
               >
                 {isSpinning ? (
@@ -188,17 +198,21 @@ export function WheelGridPanel({
           labelClaimed={copy.retention.wheelDone}
           labelLocked={copy.retention.wheelSpinning}
           onClick={() => onSpin(false)}
+          onClaimedClick={handleDismiss}
         />
         <button
           type="button"
-          disabled={!adSpinReady || isSpinning}
-          onClick={() => onSpin(true)}
+          disabled={isSpinning}
+          onClick={() => {
+            if (adSpinReady) onSpin(true);
+            else handleDismiss();
+          }}
           className={`w-full py-2.5 px-2 text-xs font-black tracking-wide flex items-center justify-center gap-1 ${
             isSpinning
               ? 'comic-btn-locked cursor-wait'
               : adSpinReady
                 ? 'comic-btn-steel text-amber-200 cursor-pointer'
-                : 'comic-btn-stamped cursor-default'
+                : 'comic-btn-stamped cursor-pointer hover:brightness-110 active:translate-y-0.5'
           }`}
         >
           {!adSpinReady && !isSpinning && (

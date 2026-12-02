@@ -1,14 +1,15 @@
-import { ArrowUpCircle } from 'lucide-react';
+import { ArrowUpCircle, Lock } from 'lucide-react';
 import { CODEX_MILESTONES } from '../data/rewards';
 import {
   getKeepStats,
   getUnitRankLabel,
   getUnitScaledStats,
-  getUnlockedSquadSlots,
   KEEP_UPGRADE_COINS,
   MAX_KEEP_LEVEL,
   MAX_UNIT_RANK,
+  RARITY_SLOTS,
   UNIT_LIST,
+  UNITS,
 } from '../data/units';
 import { canPromoteUnit, getUnitUpgradeCost, getUnlockedUnitCount } from '../core/metaRules';
 import type { GameCopy } from '../i18n/en';
@@ -17,6 +18,7 @@ import { hapticsEngine } from '../platform/haptics';
 import { RARITY_COLORS } from '../render/palette';
 import type { SaveData, UnitId, UnitRank } from '../types/game';
 import { CoinIcon, CoreIcon, CrystalIcon, UnitBadgeSvg } from './ComicIcons';
+import { UnitRankCrestSvg } from './RankEmblems';
 import { TactileUnitCard } from './TactileUnitCard';
 
 interface SquadCodexViewProps {
@@ -40,7 +42,7 @@ export function SquadCodexView({
   onClaimCodex,
   onGoArmory,
 }: SquadCodexViewProps) {
-  const maxSlots = getUnlockedSquadSlots(save.highestClearedStage);
+  const maxSlots = RARITY_SLOTS.length;
   const keepStats = getKeepStats(save.keepLevel);
   const keepCost = save.keepLevel < MAX_KEEP_LEVEL ? KEEP_UPGRADE_COINS[save.keepLevel] : null;
   const unlockedCount = getUnlockedUnitCount(save);
@@ -137,12 +139,66 @@ export function SquadCodexView({
         </div>
       </div>
 
-      {/* Active Deck Summary */}
-      <div className="flex items-center justify-between px-1 text-xs">
-        <span className="font-bold text-slate-200">{copy.squad.activeDeck}</span>
-        <span className="font-mono text-emerald-300 tabular-nums">
-          {save.activeDeck.length} / {maxSlots} {copy.lobby.slotsUnlocked}
-        </span>
+      {/* Active 4-Rarity-Slot Deck Summary */}
+      <div className="comic-panel rounded-xl p-3 space-y-2.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-bold text-slate-100">{copy.squad.activeDeck}</span>
+          <span className="font-mono text-emerald-300 tabular-nums">
+            {save.activeDeck.length} / {maxSlots} {copy.lobby.slotsUnlocked}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-4 gap-1.5">
+          {RARITY_SLOTS.map((rarity) => {
+            const equippedId = save.activeDeck.find((id) => UNITS[id]?.rarity === rarity);
+            const rCol = RARITY_COLORS[rarity];
+            return (
+              <div
+                key={rarity}
+                className="rounded-lg bg-[#0D1418] border p-1.5 flex flex-col items-center gap-1 min-w-0"
+                style={{
+                  borderColor: equippedId ? rCol.border : 'rgba(148,163,184,0.22)',
+                }}
+              >
+                <span
+                  className="text-[9.5px] font-extrabold tracking-wide"
+                  style={{ color: rCol.text }}
+                >
+                  {copy.rarity[rarity]}
+                </span>
+                {equippedId ? (
+                  <>
+                    <UnitBadgeSvg
+                      unitId={equippedId}
+                      size={40}
+                      xpGauge={save.units[equippedId]}
+                      disableAnimation
+                    />
+                    <span className="text-[9.5px] font-bold text-slate-100 truncate max-w-full leading-tight">
+                      {copy.units[equippedId].name}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-10 h-10 rounded-lg bg-[#090E11] border border-dashed border-slate-700 flex items-center justify-center">
+                      <Lock className="w-4 h-4 text-slate-500" />
+                    </div>
+                    <span className="text-[9.5px] font-semibold text-slate-500 leading-tight">
+                      {copy.squad.slotLockedHint}
+                    </span>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="text-[10px] text-slate-300 leading-snug">
+          {copy.squad.raritySlotsHint}
+        </div>
+        <div className="text-[9.5px] font-mono text-amber-200/90 tabular-nums leading-snug border-t border-white/10 pt-1.5">
+          {copy.squad.barracksOddsShort}
+        </div>
       </div>
 
       {/* 12-Unit Roster Grid */}
@@ -216,10 +272,8 @@ export function SquadCodexView({
                     ) : null}
                   </div>
                   {prog.unlocked && (
-                    <div className="text-[10px] font-mono tabular-nums flex items-center gap-2 pt-0.5">
-                      <span className="font-extrabold" style={{ color: rCol.text }}>
-                        {curRankLabel}
-                      </span>
+                    <div className="text-[10px] font-mono tabular-nums flex items-center gap-1.5 pt-0.5">
+                      <UnitRankCrestSvg rarity={def.rarity} rank={prog.rank} size={27} />
                       {prog.rank < MAX_UNIT_RANK ? (
                         <span className={copies > 0 ? 'text-emerald-300 font-bold' : 'text-slate-400'}>
                           {copy.squad.copiesOwned}: {copies}/1
@@ -235,13 +289,15 @@ export function SquadCodexView({
                   <div className="flex flex-col gap-1.5 shrink-0 min-w-[78px]">
                     <button
                       type="button"
+                      disabled={inDeck}
                       onClick={() => {
+                        if (inDeck) return;
                         audioEngine.play('click');
                         hapticsEngine.trigger('light');
                         onToggleDeck(def.id);
                       }}
-                      className={`px-2.5 py-1.5 text-[10.5px] font-black tracking-wide whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer ${
-                        inDeck ? 'comic-btn-deployed' : 'comic-btn-steel'
+                      className={`px-2.5 py-1.5 text-[10.5px] font-black tracking-wide whitespace-nowrap flex items-center justify-center gap-1 ${
+                        inDeck ? 'comic-btn-deployed cursor-default' : 'comic-btn-steel cursor-pointer'
                       }`}
                     >
                       {inDeck && (
@@ -269,7 +325,7 @@ export function SquadCodexView({
                         </svg>
                       )}
                       <span className="relative z-10">
-                        {inDeck ? copy.squad.equipped : copy.squad.equip}
+                        {inDeck ? copy.squad.equipped : copy.squad.swapBtn}
                       </span>
                     </button>
 

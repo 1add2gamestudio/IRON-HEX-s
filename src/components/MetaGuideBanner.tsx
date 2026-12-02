@@ -44,21 +44,25 @@ export function MetaGuideBanner({
     (step === 'upgrade' && activeTab === 'squad') ||
     (step === 'gacha' && activeTab === 'armory');
 
+  const isLobby = activeTab === 'battle';
+
   return (
-    <div className="pointer-events-auto absolute inset-x-2.5 bottom-[74px] z-25 animate-pod-slam">
-      <div className="comic-panel-brass px-3 py-2.5 flex items-center justify-between gap-2.5">
+    <div
+      className={`pointer-events-auto absolute z-25 animate-pod-slam ${
+        isLobby ? 'top-[110px] left-[60px] right-[60px]' : 'top-2 inset-x-2.5'
+      }`}
+    >
+      <div className="comic-panel-brass px-2.5 py-1.5 flex items-center justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-amber-300">
-            <span>{copy.metaGuide.badge}</span>
-            <span aria-hidden="true">·</span>
-            <span className="text-[#FFE59B]">{info.title}</span>
+          <div className="text-[10px] font-mono font-extrabold text-[#FFE59B] truncate leading-tight">
+            {info.title}
           </div>
-          <p className="text-[11.5px] font-semibold text-slate-100 leading-snug">
+          <p className="text-[10.5px] font-semibold text-slate-100 leading-tight line-clamp-2">
             {info.desc}
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {!alreadyOnTargetTab && (
             <button
               type="button"
@@ -67,10 +71,10 @@ export function MetaGuideBanner({
                 hapticsEngine.trigger('light');
                 onAction(step);
               }}
-              className="comic-btn-hazard px-2.5 py-1.5 text-[11px] font-black whitespace-nowrap flex items-center gap-1 cursor-pointer"
+              className="comic-btn-hazard px-2 py-1 text-[10px] font-black whitespace-nowrap flex items-center gap-0.5 cursor-pointer"
             >
               <span>{info.cta}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3 h-3" />
             </button>
           )}
           <button
@@ -81,9 +85,9 @@ export function MetaGuideBanner({
             }}
             aria-label={copy.metaGuide.skip}
             title={copy.metaGuide.skip}
-            className="comic-btn-steel w-7 h-7 flex items-center justify-center cursor-pointer text-slate-300"
+            className="comic-btn-steel w-6 h-6 flex items-center justify-center cursor-pointer text-slate-300"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3 h-3" />
           </button>
         </div>
       </div>

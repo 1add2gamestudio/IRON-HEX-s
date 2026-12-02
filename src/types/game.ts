@@ -103,7 +103,10 @@ export interface UnitEntity {
   attackAnim: number;
   hitFlash: number;
   walkPhase: number;
-  facing: number; // -1 up, 1 down
+  facing: number; // -1 up (rear view), 1 down (front view)
+  aimAngle?: number; // world radians of weapon/turret aim
+  hullAngle?: number; // world radians of vehicle chassis / march direction
+  isMoving?: boolean;
   laneBias: number; // -1 left, 0 center, 1 right
   dead: boolean;
   speedBuffTimer: number;

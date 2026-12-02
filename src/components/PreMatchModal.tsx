@@ -1,9 +1,10 @@
-import { X } from 'lucide-react';
+import { Lock, X } from 'lucide-react';
 import { formatStageCode } from '../data/stages';
-import { getUnlockedSquadSlots, UNIT_LIST } from '../data/units';
+import { RARITY_SLOTS, UNIT_LIST, UNITS } from '../data/units';
 import type { GameCopy } from '../i18n/en';
 import { audioEngine } from '../platform/audio';
 import { hapticsEngine } from '../platform/haptics';
+import { RARITY_COLORS } from '../render/palette';
 import type { Rarity, SaveData, StageDef, UnitId } from '../types/game';
 import { CoinIcon, CrystalIcon, LobbyEmblemIcon, UnitBadgeSvg } from './ComicIcons';
 
@@ -54,14 +55,14 @@ export function PreMatchModal({
   onLaunch,
   onClose,
 }: PreMatchModalProps) {
-  const maxSlots = getUnlockedSquadSlots(save.highestClearedStage);
+  const maxSlots = RARITY_SLOTS.length;
   const unlockedUnits = UNIT_LIST.filter((u) => save.units[u.id]?.unlocked);
   const showLossCrate = save.consecutiveLosses >= 2;
   const isFirstClear = stage.id > save.highestClearedStage;
 
   return (
-    <div className="absolute inset-0 z-40 bg-black/80 flex items-end sm:items-center justify-center p-3 safe-pb">
-      <div className="comic-panel-brass rounded-2xl w-full max-w-[390px] max-h-[88vh] flex flex-col overflow-hidden">
+    <div className="absolute inset-0 z-40 bg-black/80 flex items-center justify-center p-3 safe-pt safe-pb">
+      <div className="comic-panel-brass rounded-2xl w-full max-w-[390px] max-h-[82vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
           <div>
@@ -114,14 +115,54 @@ export function PreMatchModal({
             </div>
           </div>
 
-          {/* Active Squad Picker */}
-          <div className="space-y-2">
+          {/* Active 4-Rarity-Slot Picker */}
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-white">{copy.preMatch.selectSquad}</span>
               <span className="font-mono text-amber-300 tabular-nums">
                 {save.activeDeck.length} / {maxSlots}
               </span>
             </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {RARITY_SLOTS.map((rarity) => {
+                const equippedId = save.activeDeck.find((id) => UNITS[id]?.rarity === rarity);
+                const rCol = RARITY_COLORS[rarity];
+                return (
+                  <div
+                    key={rarity}
+                    className="rounded-lg bg-[#0D1418] border p-1.5 flex flex-col items-center gap-1 min-w-0"
+                    style={{
+                      borderColor: equippedId ? rCol.border : 'rgba(148,163,184,0.22)',
+                    }}
+                  >
+                    <span
+                      className="text-[9px] font-extrabold tracking-wide"
+                      style={{ color: rCol.text }}
+                    >
+                      {copy.rarity[rarity]}
+                    </span>
+                    {equippedId ? (
+                      <UnitBadgeSvg
+                        unitId={equippedId}
+                        size={36}
+                        xpGauge={save.units[equippedId]}
+                        disableAnimation
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-lg bg-[#090E11] border border-dashed border-slate-700 flex items-center justify-center">
+                        <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="text-[9.5px] font-mono text-amber-200/90 tabular-nums leading-snug">
+              {copy.squad.barracksOddsShort}
+            </div>
+
             <div className="grid grid-cols-3 gap-2">
               {unlockedUnits.map((u) => {
                 const active = save.activeDeck.includes(u.id);

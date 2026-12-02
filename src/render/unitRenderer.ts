@@ -1,23 +1,7 @@
-import { UNITS } from '../data/units';
-import type { FloatingText, Particle, Projectile, UnitEntity, UnitId } from '../types/game';
+import type { FloatingText, Particle, Projectile, UnitEntity } from '../types/game';
 import { worldToScreen, type CameraTransform } from './hexRenderer';
 import { DIESEL_PALETTE } from './palette';
-import { spriteAtlas, type SpriteKey } from './spriteAtlas';
-
-const UNIT_SPRITE_MAP: Record<UnitId, SpriteKey> = {
-  trench_warden: 'unit_shield',
-  rivet_gunner: 'unit_trooper',
-  scrap_hound: 'unit_hound',
-  cinder_trooper: 'unit_flamer',
-  piston_lancer: 'unit_lancer',
-  sapper_engineer: 'unit_sapper',
-  aegis_automaton: 'unit_aegis',
-  voltaic_sniper: 'unit_tesla',
-  field_chirurgeon: 'unit_medic',
-  siege_dreadnought: 'unit_dread',
-  ash_inquisitor: 'unit_inquisitor',
-  ironclad_mortar: 'unit_tank',
-};
+import { drawArticulatedUnit } from './unitSkeletons';
 
 export function drawUnit(
   ctx: CanvasRenderingContext2D,
@@ -25,106 +9,7 @@ export function drawUnit(
   cam: CameraTransform
 ): void {
   const { sx, sy } = worldToScreen(u.x, u.y, cam);
-  const def = UNITS[u.unitId];
-  const s = cam.scale;
-  const isPlayer = u.owner === 'player';
-
-  const sizeMult =
-    def.rarity === 'legendary' ? 1.52 : def.rarity === 'epic' ? 1.28 : 1.12;
-  const r = s * 0.26 * sizeMult;
-
-  const isTrackedTank = u.unitId === 'ironclad_mortar';
-  const isHeavyWalker = u.unitId === 'siege_dreadnought' || u.unitId === 'aegis_automaton';
-
-  // Tracked tanks roll smoothly with subtle diesel engine vibration (zero rabbit hopping!)
-  const hop = isTrackedTank
-    ? Math.sin(u.walkPhase * 2.4) * 0.55
-    : isHeavyWalker
-      ? Math.abs(Math.sin(u.walkPhase * 0.55)) * r * 0.08
-      : Math.abs(Math.sin(u.walkPhase)) * r * 0.16;
-  const swayX = isHeavyWalker ? Math.sin(u.walkPhase * 0.55) * 1.2 : 0;
-  const lunge = u.attackAnim > 0 ? Math.sin(u.attackAnim * Math.PI) * r * (isTrackedTank ? 0.2 : 0.42) * u.facing : 0;
-
-  ctx.save();
-  ctx.translate(sx + swayX, sy - hop + lunge);
-
-  // Ground contact shadow + luminous faction tactical ring beneath boots/treads
-  ctx.fillStyle = 'rgba(4, 8, 10, 0.64)';
-  ctx.beginPath();
-  ctx.ellipse(-swayX * 0.5, hop + r * 0.56, r * 1.04, r * 0.48, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = isPlayer ? 'rgba(110, 231, 130, 0.78)' : 'rgba(251, 122, 46, 0.85)';
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-
-  // Subtle cyan/gold speed-buff outer ring when boosted by Steam Artificer or Solar Hierophant
-  if (u.speedBuffTimer > 0) {
-    ctx.strokeStyle = 'rgba(45, 212, 191, 0.82)';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.ellipse(-swayX * 0.5, hop + r * 0.56, r * 1.24, r * 0.58, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  const spriteKey = UNIT_SPRITE_MAP[u.unitId];
-  const sprite = spriteAtlas.get(spriteKey, !isPlayer);
-
-  if (sprite) {
-    const drawSize =
-      spriteKey === 'unit_dread' || spriteKey === 'unit_inquisitor'
-        ? s * 1.38
-        : spriteKey === 'unit_aegis' || spriteKey === 'unit_tank'
-          ? s * 1.22
-          : spriteKey === 'unit_lancer' || spriteKey === 'unit_sapper'
-            ? s * 1.12
-            : spriteKey === 'unit_hound'
-              ? s * 1.04
-              : s * 0.94 * Math.min(1.22, sizeMult);
-
-    const aspect = sprite.width / Math.max(1, sprite.height);
-    const dw = aspect >= 1 ? drawSize : drawSize * aspect;
-    const dh = aspect >= 1 ? drawSize / aspect : drawSize;
-
-    if (!isPlayer) {
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, -dw / 2, -dh * 0.74, dw, dh);
-      ctx.scale(-1, 1);
-    } else {
-      ctx.drawImage(sprite, -dw / 2, -dh * 0.74, dw, dh);
-    }
-
-    if (u.hitFlash > 0) {
-      ctx.globalAlpha = u.hitFlash * 0.55;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath();
-      ctx.arc(0, -r * 0.42, r * 0.9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-  } else {
-    ctx.fillStyle = isPlayer ? '#53B965' : '#E55A32';
-    ctx.strokeStyle = DIESEL_PALETTE.ink;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -r * 0.2, r * 0.75, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // Unit HP bar
-  const hpPct = Math.max(0, u.hp / u.maxHp);
-  if (hpPct < 0.98 || def.rarity === 'epic' || def.rarity === 'legendary') {
-    const bw = r * 2.25;
-    const by = -r * 2.15;
-    ctx.fillStyle = DIESEL_PALETTE.ink;
-    ctx.fillRect(-bw / 2 - 1.2, by - 1.2, bw + 2.4, 5.2);
-    ctx.fillStyle = '#182228';
-    ctx.fillRect(-bw / 2, by, bw, 3);
-    ctx.fillStyle = isPlayer ? '#4ADE80' : '#FB7185';
-    ctx.fillRect(-bw / 2, by, bw * hpPct, 3);
-  }
-
-  ctx.restore();
+  drawArticulatedUnit(ctx, u, sx, sy, cam.scale);
 }
 
 export function drawProjectile(

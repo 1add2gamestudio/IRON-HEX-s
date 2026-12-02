@@ -1,6 +1,7 @@
 import { GACHA_CONFIG } from '../data/shop';
 import { MAX_UNIT_RANK, UNITS_BY_RARITY } from '../data/units';
 import type { GachaPullResult, Rarity, SaveData, UnitId, UnitRank } from '../types/game';
+import { normalizeActiveDeck } from './metaRules';
 
 /**
  * Computes exact Legendary probability for the NEXT pull (1-indexed).
@@ -107,6 +108,7 @@ export function performSinglePull(
     prog.level = 1;
     prog.rank = 0;
     prog.copies = 0;
+    nextSave.activeDeck = normalizeActiveDeck(nextSave.activeDeck, nextSave.units);
   } else {
     const curCopies = prog.copies ?? 0;
     if (prog.rank + curCopies < MAX_UNIT_RANK) {
