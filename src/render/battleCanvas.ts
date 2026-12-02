@@ -103,12 +103,14 @@ export class BattleCanvasController {
   private paused = false;
   private outcomeSettled = false;
   private onSnapshot: () => void;
+  private onOverviewChange?: (overview: boolean) => void;
   private snapshotAccum = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
     engine: BattleEngine,
-    onSnapshot: () => void
+    onSnapshot: () => void,
+    onOverviewChange?: (overview: boolean) => void
   ) {
     spriteAtlas.init();
     this.canvas = canvas;
@@ -117,6 +119,7 @@ export class BattleCanvasController {
     this.ctx = context;
     this.engine = engine;
     this.onSnapshot = onSnapshot;
+    this.onOverviewChange = onOverviewChange;
 
     // Hex tile positions are immutable — sort once for painter's order!
     this.sortedTiles = [...this.engine.tiles.values()].sort((a, b) => a.y - b.y);
@@ -135,7 +138,7 @@ export class BattleCanvasController {
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerup', this.handlePointerUp);
-    this.canvas.addEventListener('pointercancel', this.handlePointerUp);
+    this.canvas.addEventListener('pointercancel', this.handlePointerCancel);
     this.canvas.addEventListener('wheel', this.handleWheel, { passive: false });
     window.addEventListener('resize', this.resize);
   }
@@ -148,25 +151,32 @@ export class BattleCanvasController {
     return this.overviewMode;
   }
 
+  private setOverviewModeState(next: boolean): void {
+    if (this.overviewMode !== next) {
+      this.overviewMode = next;
+      this.onOverviewChange?.(next);
+    }
+  }
+
   public toggleOverviewMode(): boolean {
-    this.overviewMode = !this.overviewMode;
+    const next = !this.overviewMode;
+    this.setOverviewModeState(next);
     this.velX = 0;
     this.velY = 0;
-    if (this.overviewMode) {
+    if (next) {
       this.camScale = this.minScale;
       this.camFocusX = (this.worldMinX + this.worldMaxX) * 0.5;
       this.camFocusY = (this.worldMinY + this.worldMaxY) * 0.5;
+      this.updateCameraTransform();
     } else {
-      this.camScale = this.tacticalScale;
       this.focusPlayerFrontline();
     }
-    this.updateCameraTransform();
     return this.overviewMode;
   }
 
   public focusPlayerFrontline(): void {
     const pKeep = this.engine.tiles.get(this.engine.playerKeepKey);
-    this.overviewMode = false;
+    this.setOverviewModeState(false);
     this.camScale = this.tacticalScale;
     this.camFocusX = pKeep ? pKeep.x : 0;
     this.camFocusY = pKeep ? pKeep.y - 4.2 : 4.2;
@@ -333,7 +343,7 @@ export class BattleCanvasController {
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerup', this.handlePointerUp);
-    this.canvas.removeEventListener('pointercancel', this.handlePointerUp);
+    this.canvas.removeEventListener('pointercancel', this.handlePointerCancel);
     this.canvas.removeEventListener('wheel', this.handleWheel);
     window.removeEventListener('resize', this.resize);
   }
@@ -457,7 +467,12 @@ export class BattleCanvasController {
 
   private handlePointerDown = (e: PointerEvent): void => {
     if (this.paused || this.engine.outcome !== 'ongoing') return;
-    this.canvas.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic or non-capturable pointer events
+    }
     this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (this.activePointers.size === 1) {
@@ -486,7 +501,7 @@ export class BattleCanvasController {
       const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const ratio = curDist / Math.max(1, this.pinchStartDist);
       this.camScale = Math.max(this.minScale, Math.min(this.maxScale, this.pinchStartScale * ratio));
-      this.overviewMode = this.camScale <= this.minScale + 0.5;
+      this.setOverviewModeState(this.camScale <= this.minScale + 0.5);
       this.clampCamera();
       this.updateCameraTransform();
       return;
@@ -512,15 +527,39 @@ export class BattleCanvasController {
     this.lastDragY = e.clientY;
   };
 
-  private handlePointerUp = (e: PointerEvent): void => {
-    const wasTap = !this.dragged && e.pointerId === this.dragPointerId;
+  private releasePointer(e: PointerEvent): void {
     this.activePointers.delete(e.pointerId);
     if (this.canvas.hasPointerCapture(e.pointerId)) {
-      this.canvas.releasePointerCapture(e.pointerId);
+      try {
+        this.canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if already released
+      }
     }
-    if (e.pointerId === this.dragPointerId) {
+    if (this.activePointers.size === 1) {
+      const [remId, remPos] = this.activePointers.entries().next().value as [
+        number,
+        { x: number; y: number },
+      ];
+      this.dragPointerId = remId;
+      this.lastDragX = remPos.x;
+      this.lastDragY = remPos.y;
+      this.dragged = true;
+      this.velX = 0;
+      this.velY = 0;
+    } else if (e.pointerId === this.dragPointerId || this.activePointers.size === 0) {
       this.dragPointerId = null;
     }
+  }
+
+  private handlePointerCancel = (e: PointerEvent): void => {
+    this.dragged = true;
+    this.releasePointer(e);
+  };
+
+  private handlePointerUp = (e: PointerEvent): void => {
+    const wasTap = !this.dragged && e.pointerId === this.dragPointerId;
+    this.releasePointer(e);
 
     if (wasTap && !this.paused && this.engine.outcome === 'ongoing') {
       const rect = this.canvas.getBoundingClientRect();
@@ -560,7 +599,7 @@ export class BattleCanvasController {
     if (this.paused || this.engine.outcome !== 'ongoing') return;
     const zoomFactor = e.deltaY < 0 ? 1.1 : 0.91;
     this.camScale = Math.max(this.minScale, Math.min(this.maxScale, this.camScale * zoomFactor));
-    this.overviewMode = this.camScale <= this.minScale + 0.5;
+    this.setOverviewModeState(this.camScale <= this.minScale + 0.5);
     this.clampCamera();
     this.updateCameraTransform();
   };

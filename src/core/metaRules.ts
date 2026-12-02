@@ -60,7 +60,11 @@ export function normalizeActiveDeck(
 }
 
 export function todayStamp(now = Date.now()): string {
-  return new Date(now).toISOString().slice(0, 10);
+  const d = new Date(now);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 export function applyRewardGrant(save: SaveData, reward: RewardGrant): SaveData {
@@ -270,9 +274,11 @@ export function spinLuckyWheel(
 }
 
 export function getDailyBlackMarketOffers(now = Date.now()): BlackMarketOffer[] {
-  const dayNum = Math.floor(now / (24 * 60 * 60 * 1000));
-  const epicIdx = dayNum % 3; // 0..2
-  const legIdx = 3 + (dayNum % 3); // 3..5
+  const d = new Date(now);
+  const localMidnightUtc = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const dayNum = Math.floor(localMidnightUtc / (24 * 60 * 60 * 1000));
+  const epicIdx = ((dayNum % 3) + 3) % 3; // 0..2
+  const legIdx = 3 + (((dayNum % 3) + 3) % 3); // 3..5
   return [BLACK_MARKET_POOL[epicIdx], BLACK_MARKET_POOL[legIdx]];
 }
 

@@ -202,7 +202,7 @@ export function ArtStyleGalleryModal({ locale, onClose }: ArtStyleGalleryModalPr
             e.stopPropagation();
             setSelectedIdx(null);
           }}
-          className="fixed inset-0 z-50 bg-black/94 flex items-center justify-center p-3"
+          className="fixed inset-0 z-50 bg-black/94 flex items-center justify-center p-3 safe-pt safe-pb"
         >
           <div
             onClick={(e) => e.stopPropagation()}

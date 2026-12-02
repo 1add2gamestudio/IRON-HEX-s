@@ -213,7 +213,7 @@ export function AchievementsAndMilestonesPanel({
         {viewingCg && (
           <div
             onClick={() => setViewingCg(null)}
-            className="fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex items-center justify-center p-3.5"
+            className="fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex items-center justify-center p-3.5 safe-pt safe-pb"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -491,7 +491,7 @@ export function AchievementsAndMilestonesPanel({
       {inspectedRank && (
         <div
           onClick={() => setInspectRankIdx(null)}
-          className="fixed inset-0 z-50 bg-black/88 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/88 backdrop-blur-sm flex items-center justify-center p-4 safe-pt safe-pb"
         >
           <div
             onClick={(e) => e.stopPropagation()}

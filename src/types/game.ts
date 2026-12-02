@@ -136,6 +136,8 @@ export interface Projectile {
   buildingDmgMult: number;
   targetUnitId?: string;
   targetTileKey?: string;
+  sourceUnitId?: UnitId;
+  sourceEntityId?: string;
 }
 
 export interface Particle {

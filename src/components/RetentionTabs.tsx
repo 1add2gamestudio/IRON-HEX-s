@@ -131,7 +131,9 @@ export function CheckInPanel({
       {/* Lighter Recessed Body Slots */}
       <div className="grid grid-cols-4 gap-2">
         {CHECK_IN_REWARDS.map((rew, idx) => {
-          const past = idx < save.checkInDay;
+          const completedFullCycleToday =
+            !ready && save.checkInDay === 0 && save.lastCheckInDate !== null;
+          const past = completedFullCycleToday || idx < save.checkInDay;
           const current = idx === save.checkInDay;
           const highlight = current && ready;
           const isGrandDay = idx === 6;
@@ -389,7 +391,11 @@ export function ChestPanel({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={onChestSpeedUpAd}
+            onClick={() => {
+              audioEngine.play('click');
+              hapticsEngine.trigger('light');
+              onChestSpeedUpAd();
+            }}
             className="comic-btn-hazard py-2.5 px-2 text-xs font-black cursor-pointer"
           >
             {copy.retention.speedUpAd}
@@ -397,7 +403,11 @@ export function ChestPanel({
           <button
             type="button"
             disabled={!canCrystalSpeedUp}
-            onClick={onChestSpeedUpCrystals}
+            onClick={() => {
+              audioEngine.play('victory');
+              hapticsEngine.trigger('success');
+              onChestSpeedUpCrystals();
+            }}
             className={`py-2.5 px-2 text-xs font-black flex items-center justify-center gap-1 ${
               canCrystalSpeedUp
                 ? 'comic-btn-steel cursor-pointer'

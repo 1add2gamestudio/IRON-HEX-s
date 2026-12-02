@@ -33,7 +33,7 @@ export function ShopView({
   const dailyOffers = getDailyBlackMarketOffers(now);
 
   return (
-    <div className="h-full overflow-y-auto px-3 pb-24 pt-2 space-y-4">
+    <div className="h-full overflow-y-auto px-3 pb-[calc(92px+var(--safe-bottom))] pt-2 space-y-4">
       <div className="comic-panel rounded-xl px-3 py-2 text-[11px] text-amber-200/95">
         {copy.shop.simNotice}
       </div>

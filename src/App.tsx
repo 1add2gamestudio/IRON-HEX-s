@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import appIconUrl from './assets/images/app_icon_dreadnought_1796178124808.jpg';
 import { ArmoryGachaView } from './components/ArmoryGachaView';
 import { BattleScreen } from './components/BattleScreen';
@@ -52,6 +52,7 @@ export default function App() {
   );
   const [pendingAd, setPendingAd] = useState<(() => void) | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const [uiSkins, setUiSkins] = useState<UiSkinUrls>(() => spriteAtlas.getUiSkins());
 
@@ -109,9 +110,23 @@ export default function App() {
     return () => window.removeEventListener('pointerdown', unlockOnce);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const flashToast = (msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2200);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 2200);
   };
 
   const runSimulatedAd = (onGrant: () => void) => {

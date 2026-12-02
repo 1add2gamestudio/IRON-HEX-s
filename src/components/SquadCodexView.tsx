@@ -48,7 +48,7 @@ export function SquadCodexView({
   const unlockedCount = getUnlockedUnitCount(save);
 
   return (
-    <div className="h-full overflow-y-auto px-3 pb-24 pt-2 space-y-3.5">
+    <div className="h-full overflow-y-auto px-3 pb-[calc(92px+var(--safe-bottom))] pt-2 space-y-3.5">
       {/* Core Reactor Upgrade Card */}
       <div className="comic-panel-brass rounded-xl p-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">

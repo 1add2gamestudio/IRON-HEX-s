@@ -31,21 +31,52 @@ class AudioEngine {
   private bgmStep = 0;
   private activeVoices = 0;
   private lastPlayedAt = new Map<SoundEffect, number>();
+  private visibilityBound = false;
+
+  private bindVisibilityHandler(): void {
+    if (this.visibilityBound || typeof document === 'undefined') return;
+    this.visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      const ctx = this.ctx;
+      if (!ctx) return;
+      try {
+        if (document.hidden) {
+          if (ctx.state === 'running') {
+            void ctx.suspend().catch(() => {});
+          }
+        } else if (!this.muted && ctx.state !== 'running') {
+          void ctx.resume().catch(() => {});
+        }
+      } catch {
+        // Ignore iOS Safari AudioContext state transition errors
+      }
+    });
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    this.bindVisibilityHandler();
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
-        this.ctx = new AudioCtx();
-        this.masterGain = this.ctx.createGain();
-        this.masterGain.connect(this.ctx.destination);
+        try {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(this.muted ? 0 : 1, this.ctx.currentTime);
+          this.masterGain.connect(this.ctx.destination);
+        } catch {
+          return null;
+        }
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+    if (this.ctx && this.ctx.state !== 'running' && (typeof document === 'undefined' || !document.hidden)) {
+      try {
+        void this.ctx.resume().catch(() => {});
+      } catch {
+        // Ignore iOS interrupted AudioContext resume errors
+      }
     }
     return this.ctx;
   }
@@ -59,6 +90,13 @@ class AudioEngine {
     this.sfxVolume = Math.max(0, Math.min(1, opts.sfxVolume));
     this.bgmVolume = Math.max(0, Math.min(1, opts.bgmVolume));
     this.muted = opts.muted;
+    if (this.ctx && this.masterGain) {
+      try {
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : 1, this.ctx.currentTime);
+      } catch {
+        // Ignore if AudioContext is closed
+      }
+    }
   }
 
   public startBgmLoop(): void {
@@ -66,6 +104,7 @@ class AudioEngine {
     const bassPattern = [73.42, 73.42, 87.31, 65.41, 73.42, 58.27, 65.41, 55.0];
     this.bgmTimer = window.setInterval(() => {
       if (this.muted || this.bgmVolume <= 0.01) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       const ctx = this.ctx;
       const master = this.masterGain;
       if (!ctx || !master || ctx.state !== 'running') return;
@@ -170,11 +209,25 @@ class AudioEngine {
     this.activeVoices++;
     osc.onended = () => {
       this.activeVoices = Math.max(0, this.activeVoices - 1);
-      osc.disconnect();
-      env.disconnect();
+      try {
+        osc.disconnect();
+        env.disconnect();
+      } catch {
+        // Ignore already disconnected nodes
+      }
     };
-    osc.start(startTime);
-    osc.stop(startTime + duration + 0.02);
+    try {
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.02);
+    } catch {
+      this.activeVoices = Math.max(0, this.activeVoices - 1);
+      try {
+        osc.disconnect();
+        env.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
   }
 }
 

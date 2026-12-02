@@ -50,9 +50,16 @@ export function RetentionModal(props: RetentionModalProps) {
   const [activeSlotIdx, setActiveSlotIdx] = useState<number | null>(null);
   const [trailSlotIdx, setTrailSlotIdx] = useState<number | null>(null);
   const [landedSlotIdx, setLandedSlotIdx] = useState<number | null>(null);
+  const [tick, setTick] = useState(0);
 
   const timerRef = useRef<number | null>(null);
   const pendingCommitRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'chest') return;
+    const id = window.setInterval(() => setTick((t) => t + 1), 10000);
+    return () => window.clearInterval(id);
+  }, [activeTab]);
 
   useEffect(() => {
     return () => {
@@ -68,6 +75,7 @@ export function RetentionModal(props: RetentionModalProps) {
     };
   }, []);
 
+  void tick;
   const now = Date.now();
   const today = todayStamp(now);
   const chestReady = now >= save.dailyChestReadyAt;

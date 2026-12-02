@@ -2,8 +2,10 @@ import type { Dispatch, SetStateAction } from 'react';
 import { executeArmoryRequisition } from '../core/gacha';
 import {
   applyRewardGrant,
+  canPromoteUnit,
   claimCheckIn,
   getDailyBlackMarketOffers,
+  getUnlockedUnitCount,
   openDailyChest,
   promoteUnit,
   settleBattleResult,
@@ -63,12 +65,9 @@ export function useGameActions({
     },
 
     simulatePurchase: (productId: string) => {
-      updateSave((s) => {
-        const next = monetizationService.applySimulatedPurchase(s, productId);
-        if (!next) return s;
-        flashToast(`${copy.monetization.purchaseTitle} · ${copy.monetization.purchaseDone}`);
-        return next;
-      });
+      if (!monetizationService.applySimulatedPurchase(save, productId)) return;
+      updateSave((s) => monetizationService.applySimulatedPurchase(s, productId) ?? s);
+      flashToast(`${copy.monetization.purchaseTitle} · ${copy.monetization.purchaseDone}`);
     },
 
     buyBlackMarket: (offerId: string) => {
@@ -106,20 +105,18 @@ export function useGameActions({
 
     toggleDeck: (id: UnitId) => updateSave((s) => toggleDeckUnit(s, id)),
     upgradeUnit: (id: UnitId) => updateSave((s) => upgradeUnit(s, id) ?? s),
-    promoteUnit: (id: UnitId) =>
-      updateSave((s) => {
-        const next = promoteUnit(s, id);
-        if (!next) return s;
-        flashToast(`${copy.units[id].name} · ${copy.squad.promotedToast}`);
-        return next;
-      }),
+    promoteUnit: (id: UnitId) => {
+      if (!canPromoteUnit(save, id)) return;
+      updateSave((s) => promoteUnit(s, id) ?? s);
+      flashToast(`${copy.units[id].name} · ${copy.squad.promotedToast}`);
+    },
     upgradeKeep: () => updateSave((s) => upgradeKeep(s) ?? s),
 
     claimCodex: (count: number) => {
       const m = CODEX_MILESTONES.find((x) => x.count === count);
       if (!m) return;
       updateSave((s) => {
-        if (s.claimedCodexMilestones.includes(count)) return s;
+        if (s.claimedCodexMilestones.includes(count) || getUnlockedUnitCount(s) < count) return s;
         const next = applyRewardGrant(s, m.reward);
         next.claimedCodexMilestones.push(count);
         return next;
@@ -127,7 +124,12 @@ export function useGameActions({
     },
 
     claimMonthlyDaily: () =>
-      updateSave((s) => ({ ...s, crystals: s.crystals + 40, lastMonthlyClaimDate: todayStamp() })),
+      updateSave((s) => {
+        const now = Date.now();
+        const today = todayStamp(now);
+        if (s.monthlyPassExpiresAt <= now || s.lastMonthlyClaimDate === today) return s;
+        return { ...s, crystals: s.crystals + 40, lastMonthlyClaimDate: today };
+      }),
 
     claimLevelFund: (lv: number) => {
       const item = LEVEL_FUND_REWARDS.find((f) => f.level === lv);
@@ -176,7 +178,12 @@ export function useGameActions({
         return cur;
       }),
 
-    openChest: () => updateSave((s) => openDailyChest(s)),
+    openChest: () =>
+      updateSave((s) => {
+        const now = Date.now();
+        if (now < s.dailyChestReadyAt) return s;
+        return openDailyChest(s, now);
+      }),
     chestSpeedUpAd: () => runSimulatedAd(() => updateSave((s) => openDailyChest(s))),
     chestSpeedUpCrystals: () =>
       updateSave((s) => {
@@ -197,7 +204,15 @@ export function useGameActions({
         const commit = () => {
           if (committed) return;
           committed = true;
-          setSave(r.nextSave);
+          setSave((prev) => {
+            const today = todayStamp();
+            if (!useAd && prev.dailyWheelDate === today) return prev;
+            if (useAd && prev.dailyWheelAdUsedDate === today) return prev;
+            const next = applyRewardGrant(prev, r.reward);
+            if (useAd) next.dailyWheelAdUsedDate = today;
+            else next.dailyWheelDate = today;
+            return next;
+          });
         };
         onRolled({ sliceIndex: r.sliceIndex, reward: r.reward, commit });
       };

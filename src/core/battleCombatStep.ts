@@ -8,7 +8,12 @@ import {
   findNearestEnemyBuildingFromPos,
   findNearestEnemyUnit,
 } from './battleQueries';
-import { computeBuildingDamage, computeUnitDamage, tryPaintTileOnEntry } from './combat';
+import {
+  computeBuildingDamage,
+  computeUnitDamage,
+  computeUnitDamageById,
+  tryPaintTileOnEntry,
+} from './combat';
 import { getMineYield } from './economy';
 import { findNearestTileKey, findNextHexOnPath } from './hexMath';
 
@@ -77,7 +82,7 @@ export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: bo
           unitId: b.unitId,
           unitLevel:
             b.owner === 'player' ? (ctx.unitLevels[b.unitId] ?? 1) : ctx.enemyUnitLevel,
-          unitRank: ctx.unitRanks[b.unitId] ?? 0,
+          unitRank: b.owner === 'player' ? (ctx.unitRanks[b.unitId] ?? 0) : 0,
           barracksTier: b.tier,
           enemyStatMult: ctx.enemyStatMult,
           nextId: () => ctx.nextId('u'),
@@ -434,6 +439,8 @@ function performUnitAttack(
         buildingDmgMult: def.buildingDmgMult ?? 1,
         targetUnitId: targetUnit?.id,
         targetTileKey: targetTile?.key,
+        sourceUnitId: u.unitId,
+        sourceEntityId: u.id,
       });
       return;
     }
@@ -466,6 +473,12 @@ export function stepProjectiles(ctx: BattleSimContext, dt: number): void {
 
 function resolveProjectileHit(ctx: BattleSimContext, p: Projectile): void {
   if (p.kind === 'heal') return;
+  const killer = p.sourceEntityId
+    ? ctx.units.find((cand) => cand.id === p.sourceEntityId && !cand.dead)
+    : undefined;
+  const calcUnitDmg = (target: UnitEntity): number =>
+    p.sourceUnitId ? computeUnitDamageById(p.sourceUnitId, p.damage, target) : p.damage;
+
   if (p.splashRadius > 0) {
     const isFlame = p.kind === 'flame';
     const splashR2 = p.splashRadius * p.splashRadius;
@@ -478,7 +491,7 @@ function resolveProjectileHit(ctx: BattleSimContext, p: Projectile): void {
       const dx = u.x - p.targetX;
       const dy = u.y - p.targetY;
       if (dx * dx + dy * dy <= splashR2) {
-        damageUnit(ctx, u, p.damage);
+        damageUnit(ctx, u, calcUnitDmg(u), killer);
       }
     }
     if (p.targetTileKey) {
@@ -503,7 +516,7 @@ function resolveProjectileHit(ctx: BattleSimContext, p: Projectile): void {
     for (let i = 0; i < ctx.units.length; i++) {
       const u = ctx.units[i];
       if (u.id === p.targetUnitId && !u.dead) {
-        damageUnit(ctx, u, p.damage);
+        damageUnit(ctx, u, calcUnitDmg(u), killer);
         break;
       }
     }

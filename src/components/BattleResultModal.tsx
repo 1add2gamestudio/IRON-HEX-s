@@ -69,8 +69,8 @@ export function BattleResultModal({
   };
 
   return (
-    <div className="absolute inset-0 z-40 bg-black/84 backdrop-blur-[2px] flex items-center justify-center p-3.5">
-      <div className="comic-panel-brass w-full max-w-[366px] max-h-[92vh] overflow-y-auto p-4 space-y-3 text-center animate-pod-slam">
+    <div className="absolute inset-0 z-40 bg-black/84 backdrop-blur-[2px] flex items-center justify-center p-3.5 safe-pt safe-pb">
+      <div className="comic-panel-brass w-full max-w-[366px] max-h-[calc(100%-16px)] overflow-y-auto p-4 space-y-3 text-center animate-pod-slam">
         {/* Outcome Title Plaque */}
         <div className="space-y-0.5">
           <div className="text-[10.5px] font-mono font-bold text-amber-200/90 tracking-wide">

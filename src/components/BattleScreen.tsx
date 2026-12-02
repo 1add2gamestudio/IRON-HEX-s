@@ -82,17 +82,22 @@ export function BattleScreen({
     engineRef.current = engine;
     setSnap(engine.getSnapshot());
 
-    const controller = new BattleCanvasController(canvas, engine, () => {
-      const nextSnap = engine.getSnapshot();
-      setSnap(nextSnap);
-      if (nextSnap.outcome !== 'ongoing' && !settledRef.current) {
-        settledRef.current = true;
-        controller.setPaused(true);
-        setPaused(true);
-        const settled = onBattleFinishedRef.current(nextSnap);
-        setResult(settled);
-      }
-    });
+    const controller = new BattleCanvasController(
+      canvas,
+      engine,
+      () => {
+        const nextSnap = engine.getSnapshot();
+        setSnap(nextSnap);
+        if (nextSnap.outcome !== 'ongoing' && !settledRef.current) {
+          settledRef.current = true;
+          controller.setPaused(true);
+          setPaused(true);
+          const settled = onBattleFinishedRef.current(nextSnap);
+          setResult(settled);
+        }
+      },
+      (isOv) => setOverviewMode(isOv)
+    );
     controllerRef.current = controller;
     controller.start();
 
@@ -264,27 +269,27 @@ export function BattleScreen({
                 {stage.id === 2 ? copy.battle.stage2Hint : copy.battle.dragHint}
               </div>
             )}
-        </div>
-      )}
 
-      {/* Stage 1 Single-Sentence Tutorial Banner */}
-      {snap?.tutorial.active && snap.outcome === 'ongoing' && (
-        <div className="pointer-events-auto absolute top-[88px] inset-x-2.5 z-20 comic-panel-brass iron-chamfer-sm px-3 py-2 flex items-center justify-between gap-2">
-          <p className="text-xs font-bold text-amber-100 leading-snug">
-            {copy.battle.tutorialSteps[Math.min(snap.tutorial.stepIndex, 3)]}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.play('click');
-              engineRef.current?.skipTutorial();
-              onTutorialDone();
-              setSnap(engineRef.current?.getSnapshot() ?? null);
-            }}
-            className="comic-btn-steel iron-chamfer-sm px-2.5 py-1 text-[11px] font-bold shrink-0 cursor-pointer"
-          >
-            {copy.battle.skipGuide}
-          </button>
+          {/* Stage 1 Single-Sentence Tutorial Banner (flows below top battle rail so it clears Dynamic Island) */}
+          {snap.tutorial.active && snap.outcome === 'ongoing' && (
+            <div className="pointer-events-auto mx-2.5 mt-1 comic-panel-brass iron-chamfer-sm px-3 py-2 flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-amber-100 leading-snug">
+                {copy.battle.tutorialSteps[Math.min(snap.tutorial.stepIndex, 3)]}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.play('click');
+                  engineRef.current?.skipTutorial();
+                  onTutorialDone();
+                  setSnap(engineRef.current?.getSnapshot() ?? null);
+                }}
+                className="comic-btn-steel iron-chamfer-sm px-2.5 py-1 text-[11px] font-bold shrink-0 cursor-pointer"
+              >
+                {copy.battle.skipGuide}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -293,7 +298,7 @@ export function BattleScreen({
 
       {/* Pause Modal */}
       {paused && snap?.outcome === 'ongoing' && (
-        <div className="absolute inset-0 z-30 bg-black/75 flex items-center justify-center p-5">
+        <div className="absolute inset-0 z-30 bg-black/75 flex items-center justify-center p-5 safe-pt safe-pb">
           <div className="comic-panel-brass rounded-2xl w-full max-w-[300px] p-5 space-y-4 text-center">
             <div className="space-y-0.5">
               <div className="text-[11px] font-mono font-bold text-amber-200/90 tracking-wide">

@@ -49,7 +49,7 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
   };
 
   return (
-    <div className="h-full overflow-y-auto px-3 pb-24 pt-2 space-y-3.5">
+    <div className="h-full overflow-y-auto px-3 pb-[calc(92px+var(--safe-bottom))] pt-2 space-y-3.5">
       {/* Banner Hero Card */}
       <div className="comic-panel-brass rounded-2xl p-4 space-y-3 halftone-bg relative overflow-hidden">
         <div className="flex items-start justify-between gap-2">
@@ -181,7 +181,7 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
 
       {/* Official Odds Modal */}
       {showOdds && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 safe-pt safe-pb">
           <div className="comic-panel-brass rounded-2xl w-full max-w-[360px] p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-white/10 pb-2">
               <h3 className="font-display text-lg font-extrabold text-amber-300">
@@ -207,8 +207,8 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
 
       {/* Drop Pod Reveal Ceremony Modal */}
       {results && (
-        <div className="fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-4">
-          <div className="comic-panel-brass rounded-2xl w-full max-w-[375px] max-h-[86vh] flex flex-col overflow-hidden animate-pod-slam">
+        <div className="fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-4 safe-pt safe-pb">
+          <div className="comic-panel-brass rounded-2xl w-full max-w-[375px] max-h-[calc(100%-16px)] flex flex-col overflow-hidden animate-pod-slam">
             <div className="px-4 py-3 border-b border-white/10 text-center">
               <h3 className="font-display text-2xl font-extrabold text-[#FAD02C] tracking-wider">
                 {copy.armory.title}

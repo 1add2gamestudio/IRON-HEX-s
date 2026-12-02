@@ -481,3 +481,93 @@ test('Meta progression: Rank 5/10/15/20 milestones (2/4/6/10 pulls), Reactor Lv.
   assert.equal(lossSettled.nextSave.trophies, winSettled.nextSave.trophies);
 });
 
+test('Ranged projectiles apply rangedResist and counterTag multipliers on impact', () => {
+  const save = createDefaultSave();
+  const engine = new BattleEngine({
+    stage: getStageDef(1),
+    save,
+    enableTutorial: false,
+  });
+
+  engine.units.length = 0;
+  engine.projectiles.length = 0;
+
+  const gunner: UnitEntity = {
+    id: 'gun_1',
+    unitId: 'rivet_gunner',
+    owner: 'player',
+    x: 0,
+    y: 1.5,
+    hp: 100,
+    maxHp: 100,
+    atk: 40,
+    cooldown: 0,
+    attackAnim: 0,
+    hitFlash: 0,
+    walkPhase: 0,
+    facing: -1,
+    laneBias: 0,
+    dead: false,
+    speedBuffTimer: 0,
+    attackCooldownMult: 1,
+  };
+
+  // Enemy Trench Warden has 25% rangedResist -> 40 * 0.75 = 30 damage (50 -> 20 HP)
+  const warden: UnitEntity = {
+    id: 'war_1',
+    unitId: 'trench_warden',
+    owner: 'enemy',
+    x: 0,
+    y: 0,
+    hp: 50,
+    maxHp: 180,
+    atk: 10,
+    cooldown: 5,
+    attackAnim: 0,
+    hitFlash: 0,
+    walkPhase: 0,
+    facing: 1,
+    laneBias: 0,
+    dead: false,
+    speedBuffTimer: 0,
+    attackCooldownMult: 1,
+  };
+
+  engine.units.push(gunner, warden);
+
+  for (let i = 0; i < 40; i++) {
+    engine.step(0.025);
+    if (warden.hp < 50) break;
+  }
+  assert.equal(
+    warden.hp,
+    20,
+    'Ranged projectile should apply Trench Warden 25% rangedResist (40 -> 30 dmg)'
+  );
+
+  // Now swap to a light-armored enemy: Rivet Gunner has +25% vs light -> 40 * 1.25 = 50 damage (80 -> 30 HP)
+  engine.units.length = 0;
+  engine.projectiles.length = 0;
+  gunner.cooldown = 0;
+  const lightTarget: UnitEntity = {
+    ...warden,
+    id: 'hound_1',
+    unitId: 'scrap_hound',
+    hp: 80,
+    maxHp: 100,
+    dead: false,
+  };
+  engine.units.push(gunner, lightTarget);
+
+  for (let i = 0; i < 40; i++) {
+    engine.step(0.025);
+    if (lightTarget.hp < 80) break;
+  }
+  assert.equal(
+    lightTarget.hp,
+    30,
+    'Ranged projectile should apply Rivet Gunner +25% counter bonus vs light armor (40 -> 50 dmg)'
+  );
+});
+
+

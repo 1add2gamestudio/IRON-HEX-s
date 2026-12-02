@@ -1,13 +1,14 @@
 import { UNITS } from '../data/units';
 import type { BattleOutcome, BuildingState, HexTile, UnitEntity } from '../types/game';
 
-export function computeUnitDamage(
-  attacker: UnitEntity,
+export function computeUnitDamageById(
+  attackerUnitId: UnitEntity['unitId'],
+  baseAtk: number,
   defender: UnitEntity
 ): number {
-  const atkDef = UNITS[attacker.unitId];
+  const atkDef = UNITS[attackerUnitId];
   const defDef = UNITS[defender.unitId];
-  let dmg = attacker.atk;
+  let dmg = baseAtk;
 
   if (atkDef.counterTag && atkDef.counterTag === defDef.armor && atkDef.counterMult) {
     dmg *= atkDef.counterMult;
@@ -16,6 +17,13 @@ export function computeUnitDamage(
     dmg *= 1 - defDef.rangedResist;
   }
   return Math.max(1, Math.round(dmg));
+}
+
+export function computeUnitDamage(
+  attacker: UnitEntity,
+  defender: UnitEntity
+): number {
+  return computeUnitDamageById(attacker.unitId, attacker.atk, defender);
 }
 
 export function computeBuildingDamage(
