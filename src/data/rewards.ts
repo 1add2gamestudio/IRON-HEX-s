@@ -16,8 +16,7 @@ export interface RankDef {
 
 export const STARTER_GIFT: RewardGrant = {
   coins: 300,
-  crystals: 120,
-  armoryKeys: 2,
+  crystals: 360,
 };
 
 export const NEWBIE_TASKS: TaskDef[] = [
@@ -25,7 +24,7 @@ export const NEWBIE_TASKS: TaskDef[] = [
     id: 'task_win_1',
     target: 1,
     getValue: (s) => s.totalWins,
-    reward: { coins: 200, armoryKeys: 1 },
+    reward: { coins: 200, crystals: 120 },
   },
   {
     id: 'task_flip_12',
@@ -37,7 +36,7 @@ export const NEWBIE_TASKS: TaskDef[] = [
     id: 'task_upgrade_1',
     target: 1,
     getValue: (s) => s.totalUpgrades,
-    reward: { coins: 250, armoryKeys: 1 },
+    reward: { coins: 250, crystals: 120 },
   },
   {
     id: 'task_pull_1',
@@ -49,7 +48,7 @@ export const NEWBIE_TASKS: TaskDef[] = [
     id: 'task_checkmate_2',
     target: 2,
     getValue: (s) => s.totalCheckmates,
-    reward: { coins: 400, armoryKeys: 1 },
+    reward: { coins: 400, crystals: 120 },
   },
   {
     id: 'task_stage_4',
@@ -144,10 +143,10 @@ export const CHECK_IN_REWARDS: RewardGrant[] = [
   { coins: 200 },
   { crystals: 60 },
   { coins: 350 },
-  { armoryKeys: 1 },
+  { crystals: 120 },
   { coins: 500 },
   { crystals: 90 },
-  { crystals: 180, armoryKeys: 2 },
+  { crystals: 420 },
 ];
 
 export const DAILY_CHEST_COOLDOWN_MS = 4 * 60 * 60 * 1000;
@@ -194,7 +193,7 @@ export const WHEEL_SLICES: Array<{
   { id: 'w_coins_s', weight: 22, reward: { coins: 150 } },
   { id: 'w_crystals_s', weight: 16, reward: { crystals: 40 } },
   { id: 'w_coins_m', weight: 18, reward: { coins: 300 } },
-  { id: 'w_key', weight: 9, reward: { armoryKeys: 1 } },
+  { id: 'w_crystals_l', weight: 9, reward: { crystals: 120 } },
   { id: 'w_jackpot', weight: 4, jackpot: true, reward: { crystals: 240, coins: 500 } },
   { id: 'w_coins_l', weight: 12, reward: { coins: 450 } },
   { id: 'w_crystals_m', weight: 11, reward: { crystals: 90 } },

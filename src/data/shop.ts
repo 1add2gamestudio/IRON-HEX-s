@@ -60,7 +60,7 @@ export const SHOP_PRODUCTS: ShopProductDef[] = [
     id: 'prod_starter',
     priceUsd: '$1.99',
     kind: 'starter',
-    reward: { coins: 800, crystals: 240, armoryKeys: 2, unitId: 'cinder_trooper' },
+    reward: { coins: 800, crystals: 480, unitId: 'cinder_trooper' },
   },
   {
     id: 'prod_no_ads',

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import appIconUrl from './assets/images/app_icon_dreadnought_1796178124808.jpg';
 import { ArmoryGachaView } from './components/ArmoryGachaView';
 import { BattleScreen } from './components/BattleScreen';
-import { CoinIcon, CrystalIcon, KeyIcon, LobbyEmblemIcon, NavMetalIcon } from './components/ComicIcons';
+import { CoinIcon, CrystalIcon, LobbyEmblemIcon, NavMetalIcon } from './components/ComicIcons';
 import { LobbyView } from './components/LobbyView';
 import {
   getActiveMetaGuideStep,
@@ -82,6 +83,10 @@ export default function App() {
   };
 
   useEffect(() => {
+    const favicon = document.getElementById('app-favicon') as HTMLLinkElement | null;
+    if (favicon) favicon.href = appIconUrl;
+    const touchIcon = document.getElementById('app-touch-icon') as HTMLLinkElement | null;
+    if (touchIcon) touchIcon.href = appIconUrl;
     spriteAtlas.init();
     setUiSkins(spriteAtlas.getUiSkins());
     return spriteAtlas.subscribeUiSkins(() => {
@@ -158,8 +163,8 @@ export default function App() {
   const shouldRunTutorial = !save.tutorialCompleted && !save.tutorialSkipped && activeStage.id === 1;
 
   return (
-    <div className="w-full h-full bg-[#06090C] flex items-center justify-center overflow-hidden">
-      <div className="relative w-full h-full max-w-[430px] sm:h-[min(100vh,860px)] sm:rounded-[24px] sm:border-[3px] sm:border-[#3A474E] sm:shadow-[0_24px_80px_rgba(0,0,0,0.88)] bg-[#0C1216] overflow-hidden flex flex-col">
+    <div className="w-full h-[100dvh] bg-[#06090C] flex items-center justify-center overflow-hidden">
+      <div className="relative w-full h-full max-w-[430px] sm:h-[min(100dvh,860px)] sm:rounded-[24px] sm:border-[3px] sm:border-[#3A474E] sm:shadow-[0_24px_80px_rgba(0,0,0,0.88)] bg-[#0C1216] overflow-hidden flex flex-col">
         {activeBattle ? (
           <BattleScreen
             key={activeBattle.id}
@@ -190,12 +195,6 @@ export default function App() {
                   <CrystalIcon className="w-4 h-4" />
                   <span className="comic-text-stroke">{save.crystals}</span>
                 </div>
-                {save.armoryKeys > 0 && (
-                  <div className="game-gauge px-2 py-1 flex items-center gap-1 text-xs font-extrabold text-yellow-200">
-                    <KeyIcon className="w-3.5 h-3.5" />
-                    <span>{save.armoryKeys}</span>
-                  </div>
-                )}
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
@@ -293,7 +292,7 @@ export default function App() {
                 [
                   { id: 'battle', label: copy.nav.battle, dot: false },
                   { id: 'squad', label: copy.nav.squad, dot: dots.codex > 0 || dots.promotable > 0 },
-                  { id: 'armory', label: copy.nav.armory, dot: save.armoryKeys > 0 },
+                  { id: 'armory', label: copy.nav.armory, dot: false },
                   { id: 'shop', label: copy.nav.shop, dot: dots.shop },
                 ] as const
               ).map((item) => {
@@ -423,7 +422,7 @@ export default function App() {
         {pendingAd && <SimulatedAdOverlay copy={copy} onComplete={pendingAd} />}
 
         {toast && (
-          <div className="absolute top-16 inset-x-4 z-50 comic-panel-brass px-3.5 py-2.5 text-center text-xs font-bold text-amber-200 animate-pod-slam pointer-events-none">
+          <div className="absolute safe-toast-top inset-x-4 z-50 comic-panel-brass px-3.5 py-2.5 text-center text-xs font-bold text-amber-200 animate-pod-slam pointer-events-none">
             {toast}
           </div>
         )}

@@ -97,8 +97,8 @@ export function useGameActions({
       );
     },
 
-    pullArmory: (count: 1 | 10, useKey: boolean) => {
-      const res = executeArmoryRequisition(save, count, useKey);
+    pullArmory: (count: 1 | 10) => {
+      const res = executeArmoryRequisition(save, count);
       if (!res) return null;
       setSave(res.nextSave);
       return res.results;

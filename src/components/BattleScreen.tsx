@@ -118,7 +118,7 @@ export function BattleScreen({
       {/* Perfectly Symmetric 3-Column Forged Cast-Iron Top Battle Rail (Dead-Center Brass War Clock) */}
       {snap && (
         <div className="battle-hud-fast pointer-events-none absolute top-0 inset-x-0 z-10 space-y-1">
-          <div className="relative iron-bar-rail border-b-[3px] border-[#B5883B] px-2 safe-pt pb-1.5 grid grid-cols-[44px_1fr_44px] items-center gap-1.5 pointer-events-auto">
+          <div className="relative iron-bar-rail border-b-[3px] border-[#B5883B] px-2 safe-pt-battle pb-1.5 grid grid-cols-[44px_1fr_44px] items-center gap-1.5 pointer-events-auto">
             {/* Left 44px Control: Overview / Focus Camera Toggle (Balances Right Pause Button) */}
             <button
               type="button"
@@ -172,9 +172,9 @@ export function BattleScreen({
                   </div>
                 </div>
 
-                {/* Dead-Center Protruding Burnished-Brass War Clock Dial */}
+                {/* Dead-Center Protruding Burnished-Brass War Clock Dial (top strictly clears Dynamic Island) */}
                 <div
-                  className={`relative z-10 w-[62px] h-[62px] -my-4 mx-auto rounded-full flex flex-col items-center justify-center shrink-0 iron-clock-dial ${
+                  className={`relative z-10 w-[60px] h-[60px] -mb-4 mt-0 mx-auto rounded-full flex flex-col items-center justify-center shrink-0 iron-clock-dial ${
                     snap.isOverclock ? 'brightness-125' : ''
                   }`}
                 >

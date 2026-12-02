@@ -1,6 +1,5 @@
 import { Palette } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import lobbyArtUrl from '../assets/images/iron_lobby_bg_1795766703468.jpg';
 import { getCurrentRankIndex, getRedDotCounts } from '../core/metaRules';
 import { formatStageCode, getStageDef } from '../data/stages';
 import type { GameCopy } from '../i18n/en';
@@ -10,6 +9,7 @@ import { spriteAtlas, type UiSkinUrls } from '../render/spriteAtlas';
 import type { SaveData } from '../types/game';
 import { ArtStyleGalleryModal } from './ArtStyleGalleryModal';
 import { LobbyEmblemIcon } from './ComicIcons';
+import { LiveLobbyBackdrop } from './LiveLobbyBackdrop';
 import { RankMedalSvg } from './RankEmblems';
 import type { RetentionTab } from './RetentionModal';
 
@@ -64,21 +64,8 @@ export function LobbyView({
 
   return (
     <div className="relative h-full w-full flex flex-col justify-between overflow-hidden">
-      {/* Full-Bleed Warhammer Citadel & Dreadnought Hero Art (anchor bottom so top spires crop first on short phones, keeping tank/mech/soldiers unobstructed!) */}
-      <img
-        src={lobbyArtUrl}
-        alt="IRON HEX Citadel"
-        referrerPolicy="no-referrer"
-        className="absolute inset-0 w-full h-full object-cover object-bottom pointer-events-none select-none"
-      />
-      {/* Light vignette scrim keeping the Dreadnought, Tank & Soldiers crisp and vivid */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(6,9,12,0.52) 0%, rgba(6,9,12,0.04) 22%, rgba(6,9,12,0.02) 74%, rgba(6,9,12,0.72) 91%, rgba(6,9,12,0.92) 100%)',
-        }}
-      />
+      {/* Live Animated Warhammer Citadel & Dreadnought Backdrop (Plan 2A) */}
+      <LiveLobbyBackdrop />
 
       {/* Top-Center Real Hand-Painted Forged Iron & Twin-Gear Title Crest Plaque */}
       <div className="relative z-10 px-3 pt-1 flex justify-center pointer-events-none">
@@ -112,8 +99,8 @@ export function LobbyView({
         </div>
       </div>
 
-      {/* Left-Edge Balanced Column (Art Styles + Achievements + Military Ranks — 3 badges, zero scroll needed) */}
-      <div className="absolute left-2 top-[110px] z-20 flex flex-col gap-1.5 max-h-[calc(100%-225px)] overflow-y-auto">
+      {/* Left-Edge Balanced Column (Art Styles + Achievements + Military Ranks) */}
+      <div className="absolute left-2 top-[110px] z-20 flex flex-col gap-1.5 max-h-[calc(100%-225px-var(--safe-bottom))] overflow-y-auto">
         <button
           type="button"
           onClick={() => {
@@ -160,7 +147,7 @@ export function LobbyView({
       </div>
 
       {/* Right-Edge Balanced Column (7-Day Sign + Newbie + Supply Chest + Wheel — 4 badges, fits cleanly on short phones) */}
-      <div className="absolute right-2 top-[110px] z-20 flex flex-col gap-1.5 max-h-[calc(100%-225px)] overflow-y-auto">
+      <div className="absolute right-2 top-[110px] z-20 flex flex-col gap-1.5 max-h-[calc(100%-225px-var(--safe-bottom))] overflow-y-auto">
         {rightShortcuts.map((item) => (
           <button
             key={item.tab}
@@ -186,7 +173,7 @@ export function LobbyView({
       </div>
 
       {/* Bottom Focal Anchor: Compact Stage Selector Plate + Sleeker Forged DEPLOY Slab */}
-      <div className="relative z-10 px-4 pb-[68px] flex flex-col items-center gap-1">
+      <div className="relative z-10 px-4 pb-[calc(68px+var(--safe-bottom))] flex flex-col items-center gap-1">
         {/* Compact Riveted Stage Selector Strip */}
         <button
           type="button"

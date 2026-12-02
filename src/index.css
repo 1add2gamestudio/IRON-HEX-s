@@ -4,6 +4,8 @@
   :root {
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
     --font-display: 'Barlow Condensed', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
@@ -18,11 +20,13 @@
   body,
   #root {
     height: 100%;
+    height: 100dvh;
     width: 100%;
     margin: 0;
     padding: 0;
     font-family: var(--font-sans);
     background-color: #06090c;
+    overscroll-behavior: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
@@ -457,12 +461,21 @@
   background-size: 6px 6px;
 }
 
+/* iOS Dynamic Island (59pt) & Home Indicator (34pt) Safe-Area Spacing */
 .safe-pt {
-  padding-top: max(10px, var(--safe-top));
+  padding-top: calc(var(--safe-top) + 8px);
+}
+
+.safe-pt-battle {
+  padding-top: calc(var(--safe-top) + 10px);
 }
 
 .safe-pb {
-  padding-bottom: max(12px, var(--safe-bottom));
+  padding-bottom: max(10px, var(--safe-bottom));
+}
+
+.safe-toast-top {
+  top: calc(var(--safe-top) + 64px);
 }
 
 @keyframes podSlam {
@@ -552,10 +565,65 @@
   z-index: 20;
 }
 
+/* Live Animated Lobby Scene: GPU-composited searchlights & furnace glow */
+@keyframes lobbySearchlightLeft {
+  0%,
+  100% {
+    transform: rotate(-16deg);
+    opacity: 0.13;
+  }
+  50% {
+    transform: rotate(12deg);
+    opacity: 0.2;
+  }
+}
+
+.lobby-searchlight-left {
+  animation: lobbySearchlightLeft 11s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes lobbySearchlightRight {
+  0%,
+  100% {
+    transform: rotate(15deg);
+    opacity: 0.11;
+  }
+  50% {
+    transform: rotate(-14deg);
+    opacity: 0.18;
+  }
+}
+
+.lobby-searchlight-right {
+  animation: lobbySearchlightRight 13.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes lobbyFurnacePulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.lobby-furnace-pulse {
+  animation: lobbyFurnacePulse 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pod-slam,
   .unit-core-pulse,
-  .wheel-slot-winner {
+  .wheel-slot-winner,
+  .lobby-searchlight-left,
+  .lobby-searchlight-right,
+  .lobby-furnace-pulse {
     animation: none;
   }
 }

@@ -253,7 +253,6 @@ export interface SaveData {
   locale: Locale;
   coins: number;
   crystals: number;
-  armoryKeys: number;
   xp: number;
   level: number;
   trophies: number;
@@ -304,6 +303,5 @@ export interface SaveData {
 export type RewardGrant = {
   coins?: number;
   crystals?: number;
-  armoryKeys?: number;
   unitId?: UnitId;
 };

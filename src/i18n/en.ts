@@ -123,7 +123,6 @@ export interface GameCopy {
     subtitle: string;
     singlePull: string;
     tenPull: string;
-    useKey: string;
     pityEpic: string;
     pityLegend: string;
     softPityActive: string;
@@ -374,7 +373,6 @@ export const en: GameCopy = {
     subtitle: 'Drop C/B/A/S base frames — store duplicates to manually promote in Squad',
     singlePull: '1x Drop',
     tenPull: '10x Drop',
-    useKey: 'Key',
     pityEpic: 'Epic+ Pity',
     pityLegend: 'Legendary Pity',
     softPityActive: 'Soft Pity Ramp Active (Pull 18+)',
@@ -415,7 +413,7 @@ export const en: GameCopy = {
       },
       gacha: {
         title: '3/4 · First Armory Drop',
-        desc: 'Open Armory and use your free Key to recruit a war machine.',
+        desc: 'Open Armory and use your Crystals to recruit a war machine.',
         cta: 'Go to Armory',
       },
       tasks: {
@@ -440,7 +438,7 @@ export const en: GameCopy = {
     products: {
       prod_starter: {
         name: 'Ash Starter Bundle',
-        desc: '800 Coins + 240 Crystals + 2 Keys + Cinder Trooper',
+        desc: '800 Coins + 480 Crystals + Cinder Trooper',
       },
       prod_no_ads: {
         name: 'Remove All Ads (Permanent)',

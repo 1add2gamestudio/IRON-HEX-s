@@ -43,16 +43,6 @@ export function CrystalIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-export function KeyIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 28 28" className={`${className} shrink-0`} aria-hidden="true">
-      <circle cx="9.5" cy="14" r="6" fill="#EAB308" stroke="#080B0D" strokeWidth="2.2" />
-      <circle cx="9.5" cy="14" r="2.2" fill="#141B1F" />
-      <path d="M15.5 14h9.5v3.5h-3v-1.5h-2.5v2h-4z" fill="#EAB308" stroke="#080B0D" strokeWidth="2" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export function CoreIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 28 28" className={`${className} shrink-0`} aria-hidden="true">

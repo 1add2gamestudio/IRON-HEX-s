@@ -145,19 +145,14 @@ export function performSinglePull(
 export function executeArmoryRequisition(
   save: SaveData,
   count: 1 | 10,
-  useKeysFirst: boolean,
   rng: () => number = Math.random
 ): { nextSave: SaveData; results: GachaPullResult[] } | null {
   let current = structuredClone(save);
 
-  if (count === 1 && useKeysFirst && current.armoryKeys > 0) {
-    current.armoryKeys -= 1;
-  } else {
-    const cost =
-      count === 10 ? GACHA_CONFIG.tenPullCostCrystals : GACHA_CONFIG.singleCostCrystals;
-    if (current.crystals < cost) return null;
-    current.crystals -= cost;
-  }
+  const cost =
+    count === 10 ? GACHA_CONFIG.tenPullCostCrystals : GACHA_CONFIG.singleCostCrystals;
+  if (current.crystals < cost) return null;
+  current.crystals -= cost;
 
   const results: GachaPullResult[] = [];
   for (let i = 0; i < count; i++) {

@@ -28,7 +28,7 @@ export function SettingsModal({
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <div className="absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div className="absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4 safe-pt safe-pb">
       <div className="comic-panel-brass rounded-2xl w-full max-w-[350px] p-4 space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-white/10">
           <h2 className="font-display text-xl font-extrabold text-amber-300">

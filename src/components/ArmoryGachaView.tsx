@@ -8,14 +8,14 @@ import { audioEngine } from '../platform/audio';
 import { hapticsEngine } from '../platform/haptics';
 import { RARITY_COLORS } from '../render/palette';
 import type { GachaPullResult, SaveData } from '../types/game';
-import { CoinIcon, CrystalIcon, KeyIcon, UnitBadgeSvg } from './ComicIcons';
+import { CoinIcon, CrystalIcon, UnitBadgeSvg } from './ComicIcons';
 import { UnitRankCrestSvg } from './RankEmblems';
 import { TactileUnitCard } from './TactileUnitCard';
 
 interface ArmoryGachaViewProps {
   save: SaveData;
   copy: GameCopy;
-  onPull: (count: 1 | 10, useKey: boolean) => GachaPullResult[] | null;
+  onPull: (count: 1 | 10) => GachaPullResult[] | null;
   onGoShop: () => void;
 }
 
@@ -33,9 +33,9 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
   const epicLeft = GACHA_CONFIG.epicPityMax - save.gacha.epicPity;
   const legLeft = GACHA_CONFIG.hardPityPull - save.gacha.legendaryPity;
 
-  const triggerPull = (count: 1 | 10, useKey: boolean) => {
+  const triggerPull = (count: 1 | 10) => {
     setNotice(null);
-    const pulled = onPull(count, useKey);
+    const pulled = onPull(count);
     if (!pulled) {
       audioEngine.play('hit');
       hapticsEngine.trigger('error');
@@ -141,28 +141,20 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
       <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
-          onClick={() => triggerPull(1, save.armoryKeys > 0)}
+          onClick={() => triggerPull(1)}
           className="comic-btn-steel py-3.5 px-3 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer"
         >
           <span className="font-display text-lg font-extrabold text-white tracking-wide">
             {copy.armory.singlePull}
           </span>
           <span className="flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums">
-            {save.armoryKeys > 0 ? (
-              <>
-                <KeyIcon className="w-4 h-4" /> 1 {copy.armory.useKey} ({save.armoryKeys})
-              </>
-            ) : (
-              <>
-                <CrystalIcon className="w-4 h-4" /> {GACHA_CONFIG.singleCostCrystals}
-              </>
-            )}
+            <CrystalIcon className="w-4 h-4" /> {GACHA_CONFIG.singleCostCrystals}
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => triggerPull(10, false)}
+          onClick={() => triggerPull(10)}
           className="comic-btn-hazard py-3.5 px-3 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer"
         >
           <span className="font-display text-lg font-extrabold tracking-wide">

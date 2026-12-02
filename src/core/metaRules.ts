@@ -67,7 +67,6 @@ export function applyRewardGrant(save: SaveData, reward: RewardGrant): SaveData 
   const next = structuredClone(save);
   if (reward.coins) next.coins += reward.coins;
   if (reward.crystals) next.crystals += reward.crystals;
-  if (reward.armoryKeys) next.armoryKeys += reward.armoryKeys;
   if (reward.unitId) {
     const u = next.units[reward.unitId];
     const rarity = UNITS[reward.unitId].rarity;

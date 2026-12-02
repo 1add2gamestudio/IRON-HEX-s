@@ -299,9 +299,10 @@ test('Gacha rules: base frame drops, duplicate copies stored for manual Squad pr
 
   // Verify 10-pull hard pity unlocks an unowned Legendary at base rank 0 (S)
   const save = createDefaultSave();
+  assert.equal(save.crystals, 240);
   save.crystals = 1200;
   save.gacha.legendaryPity = 20;
-  const pullRes = executeArmoryRequisition(save, 10, false, () => 0.999);
+  const pullRes = executeArmoryRequisition(save, 10, () => 0.999);
   assert.ok(pullRes !== null);
   assert.equal(pullRes.nextSave.coins > save.coins, true);
   const legendDrops = pullRes.results.filter((r) => r.rarity === 'legendary');
@@ -322,7 +323,7 @@ test('Gacha rules: base frame drops, duplicate copies stored for manual Squad pr
   dupSave.units.scrap_hound.unlocked = true;
   dupSave.units.scrap_hound.rank = 0;
   dupSave.units.scrap_hound.copies = 0;
-  const firstDup = executeArmoryRequisition(dupSave, 1, false, () => 0.999);
+  const firstDup = executeArmoryRequisition(dupSave, 1, () => 0.999);
   assert.ok(firstDup !== null);
   const pulledId = firstDup.results[0].unitId;
   assert.equal(firstDup.results[0].isDuplicate, true);
@@ -344,7 +345,7 @@ test('Gacha rules: base frame drops, duplicate copies stored for manual Squad pr
   overflowSave.units.rivet_gunner.rank = 2;
   overflowSave.units.scrap_hound.unlocked = true;
   overflowSave.units.scrap_hound.rank = 2;
-  const dupPull = executeArmoryRequisition(overflowSave, 1, false, () => 0.999);
+  const dupPull = executeArmoryRequisition(overflowSave, 1, () => 0.999);
   assert.ok(dupPull !== null);
   assert.equal(dupPull.results[0].isOverflow, true);
   assert.equal(dupPull.results[0].refundCrystals, 15);

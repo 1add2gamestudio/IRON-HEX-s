@@ -10,7 +10,7 @@ import type { GameCopy } from '../i18n/en';
 import { audioEngine } from '../platform/audio';
 import { hapticsEngine } from '../platform/haptics';
 import type { RewardGrant, SaveData } from '../types/game';
-import { CoinIcon, CrystalIcon, KeyIcon, LobbyEmblemIcon } from './ComicIcons';
+import { CoinIcon, CrystalIcon, LobbyEmblemIcon } from './ComicIcons';
 
 export function RewardInline({ reward }: { reward: RewardGrant }) {
   return (
@@ -23,11 +23,6 @@ export function RewardInline({ reward }: { reward: RewardGrant }) {
       {reward.crystals && (
         <span className="flex items-center gap-0.5 text-cyan-300 font-bold">
           <CrystalIcon className="w-3.5 h-3.5" />+{reward.crystals}
-        </span>
-      )}
-      {reward.armoryKeys && (
-        <span className="flex items-center gap-0.5 text-yellow-200 font-bold">
-          <KeyIcon className="w-3.5 h-3.5" />+{reward.armoryKeys}
         </span>
       )}
     </span>

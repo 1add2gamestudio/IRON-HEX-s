@@ -22,8 +22,7 @@ export function createDefaultSave(now = Date.now()): SaveData {
     version: 2,
     locale: DEFAULT_LOCALE,
     coins: 250,
-    crystals: 120,
-    armoryKeys: 1,
+    crystals: 240,
     xp: 0,
     level: 1,
     trophies: 0,
@@ -85,7 +84,7 @@ export function loadSave(): SaveData {
     }
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultSave();
-    const parsed = JSON.parse(raw) as Partial<SaveData>;
+    const parsed = JSON.parse(raw) as Partial<SaveData> & { armoryKeys?: number };
     const base = createDefaultSave();
     const migratedUnits = { ...base.units };
     if (parsed.units) {
@@ -111,15 +110,22 @@ export function loadSave(): SaveData {
         };
       }
     }
-    const rawDeck = Array.isArray(parsed.activeDeck) ? parsed.activeDeck : base.activeDeck;
+    const { armoryKeys: legacyArmoryKeys, ...restParsed } = parsed;
+    const legacyKeyCrystals =
+      typeof legacyArmoryKeys === 'number' && legacyArmoryKeys > 0
+        ? Math.floor(legacyArmoryKeys) * 120
+        : 0;
+    const baseCrystals = typeof restParsed.crystals === 'number' ? restParsed.crystals : base.crystals;
+    const rawDeck = Array.isArray(restParsed.activeDeck) ? restParsed.activeDeck : base.activeDeck;
     return {
       ...base,
-      ...parsed,
+      ...restParsed,
+      crystals: baseCrystals + legacyKeyCrystals,
       activeDeck: normalizeActiveDeck(rawDeck, migratedUnits),
-      unlockedCgs: Array.isArray(parsed.unlockedCgs) ? parsed.unlockedCgs : [],
+      unlockedCgs: Array.isArray(restParsed.unlockedCgs) ? restParsed.unlockedCgs : [],
       units: migratedUnits,
-      gacha: { ...base.gacha, ...(parsed.gacha ?? {}) },
-      settings: { ...base.settings, ...(parsed.settings ?? {}) },
+      gacha: { ...base.gacha, ...(restParsed.gacha ?? {}) },
+      settings: { ...base.settings, ...(restParsed.settings ?? {}) },
     };
   } catch {
     return createDefaultSave();

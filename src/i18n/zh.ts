@@ -144,7 +144,6 @@ export const zh: GameCopy = {
     subtitle: '掉落 C / B / A / S 基础本体；重复卡自动存入【角色】手动升阶',
     singlePull: '单抽',
     tenPull: '十连抽',
-    useKey: '钥匙',
     pityEpic: '史诗+小保底',
     pityLegend: '传奇大保底',
     softPityActive: '软保底递增已触发（第 18 抽起每抽 +8%）',
@@ -185,7 +184,7 @@ export const zh: GameCopy = {
       },
       gacha: {
         title: '3/4 · 补给首抽支援',
-        desc: '前往底部「补给」，使用免费钥匙抽取强力战机。',
+        desc: '前往底部「补给」，消耗水晶抽取强力战机。',
         cta: '去抽卡',
       },
       tasks: {
@@ -210,7 +209,7 @@ export const zh: GameCopy = {
     products: {
       prod_starter: {
         name: '灰烬新手礼包',
-        desc: '800 金币 + 240 水晶 + 2 补给钥匙 + 稀有兵种「余烬喷火兵」',
+        desc: '800 金币 + 480 水晶 + 稀有兵种「余烬喷火兵」',
       },
       prod_no_ads: {
         name: '永久去除所有广告',
