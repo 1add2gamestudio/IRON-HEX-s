@@ -13,14 +13,6 @@ import spriteKeepEnemyUrl from '../assets/images/sprite_keep_enemy_1795766708690
 import spriteKeepPlayerUrl from '../assets/images/sprite_keep_player_1795766706314.jpg';
 import spriteTurretBaseUrl from '../assets/images/sprite_turret_base_1796019534387.jpg';
 import spriteTurretHeadUrl from '../assets/images/sprite_turret_head_1796019533319.jpg';
-import spriteUnitDreadUrl from '../assets/images/sprite_unit_dread_1795766838027.jpg';
-import spriteUnitHierophantGoldUrl from '../assets/images/sprite_unit_hierophant_gold_1796031284063.jpg';
-import spriteUnitMedicWhiteUrl from '../assets/images/sprite_unit_medic_white_1796031277109.jpg';
-import spriteUnitTankUrl from '../assets/images/sprite_unit_tank_1795766842523.jpg';
-import spriteUnitTinkerFullUrl from '../assets/images/sprite_unit_tinker_full_1796031326958.jpg';
-import spriteUnitTrooperUrl from '../assets/images/sprite_unit_trooper_1795766840387.jpg';
-import spriteUnitsExtraUrl from '../assets/images/sprite_units_extra_1796001676309.jpg';
-import spriteUnitsMissing4Url from '../assets/images/sprite_units_missing4_1796004223041.jpg';
 import texHexEnemyUrl from '../assets/images/tex_hex_enemy_1796001673926.jpg';
 import texHexPlayerUrl from '../assets/images/tex_hex_player_1796001674032.jpg';
 import texSeaStormUrl from '../assets/images/tex_sea_storm_1796001674300.jpg';
@@ -92,19 +84,7 @@ export type SpriteKey =
   | 'barracks_support'
   | 'barracks_heavy'
   | 'turret_base'
-  | 'turret_head'
-  | 'unit_shield'
-  | 'unit_trooper'
-  | 'unit_hound'
-  | 'unit_flamer'
-  | 'unit_lancer'
-  | 'unit_sapper'
-  | 'unit_aegis'
-  | 'unit_tesla'
-  | 'unit_medic'
-  | 'unit_dread'
-  | 'unit_inquisitor'
-  | 'unit_tank';
+  | 'turret_head';
 
 export type TextureKey = 'metal' | 'hex_player' | 'hex_enemy' | 'sea_storm';
 
@@ -116,7 +96,7 @@ export interface UiSkinUrls {
   navActive: string | null;
 }
 
-const SINGLE_SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
+const SINGLE_SPRITE_URLS: Record<SpriteKey, string> = {
   keep_player: spriteKeepPlayerUrl,
   keep_enemy: spriteKeepEnemyUrl,
   foundry: spriteFoundryUrl,
@@ -125,12 +105,6 @@ const SINGLE_SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   barracks_heavy: spriteBarracksHeavyUrl,
   turret_base: spriteTurretBaseUrl,
   turret_head: spriteTurretHeadUrl,
-  unit_dread: spriteUnitDreadUrl,
-  unit_trooper: spriteUnitTrooperUrl,
-  unit_tank: spriteUnitTankUrl,
-  unit_hound: spriteUnitMedicWhiteUrl,
-  unit_sapper: spriteUnitTinkerFullUrl,
-  unit_inquisitor: spriteUnitHierophantGoldUrl,
 };
 
 const SINGLE_PORTRAIT_URLS: Partial<Record<UnitId, string>> = {
@@ -164,7 +138,6 @@ const PORTRAIT_SHEETS: Array<{ url: string; units: [UnitId | null, UnitId | null
 class SpriteAtlas {
   private readonly sprites = new Map<string, HTMLCanvasElement>();
   private readonly portraits = new Map<UnitId, string>();
-  private readonly portraitCanvases = new Map<UnitId, HTMLCanvasElement>();
   private readonly circlePortraitCanvases = new Map<UnitId, HTMLCanvasElement>();
   private readonly textures = new Map<TextureKey, HTMLImageElement>();
   private readonly listeners = new Set<() => void>();
@@ -190,26 +163,11 @@ class SpriteAtlas {
     for (const [key, url] of Object.entries(SINGLE_SPRITE_URLS) as Array<[SpriteKey, string]>) {
       const img = new Image();
       img.src = url;
-      const maxDim = key.startsWith('unit_') ? 144 : 192;
       img.onload = () => {
-        const clean = chromaKeyAndCrop(img, 0, 0, img.naturalWidth, img.naturalHeight, maxDim);
+        const clean = chromaKeyAndCrop(img, 0, 0, img.naturalWidth, img.naturalHeight, 192);
         this.registerSprite(key, clean);
       };
     }
-
-    // Slice first 2x2 unit sprite sheet (shield, flamer, tesla)
-    this.loadSpriteSheet(spriteUnitsExtraUrl, [
-      { key: 'unit_shield', fx: 0, fy: 0, fw: 0.5, fh: 0.5 },
-      { key: 'unit_flamer', fx: 0.5, fy: 0, fw: 0.5, fh: 0.5 },
-      { key: 'unit_tesla', fx: 0, fy: 0.5, fw: 0.5, fh: 0.5 },
-    ]);
-
-    // Slice second 2x2 unit sprite sheet with tailored bounds so piston lancer spear never clips
-    this.loadSpriteSheet(spriteUnitsMissing4Url, [
-      { key: 'unit_lancer', fx: 0, fy: 0, fw: 0.575, fh: 0.49 },
-      { key: 'unit_medic', fx: 0, fy: 0.5, fw: 0.48, fh: 0.5 },
-      { key: 'unit_aegis', fx: 0.49, fy: 0.49, fw: 0.51, fh: 0.51 },
-    ]);
 
     // Slice retained hand-painted 2x2 portrait sheets
     for (const sheet of PORTRAIT_SHEETS) {
@@ -226,7 +184,6 @@ class SpriteAtlas {
           if (!uid) return;
           const [col, row] = coords[idx];
           const canvas = slicePortraitQuadCanvas(img, col, row, 180);
-          this.portraitCanvases.set(uid, canvas);
           this.circlePortraitCanvases.set(uid, createCirclePortraitCanvas(canvas, UNITS[uid].rarity));
           this.portraits.set(uid, canvas.toDataURL('image/jpeg', 0.92));
         });
@@ -244,7 +201,6 @@ class SpriteAtlas {
         canvas.height = 180;
         const ctx = canvas.getContext('2d');
         ctx?.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, 0, 0, 180, 180);
-        this.portraitCanvases.set(uid, canvas);
         this.circlePortraitCanvases.set(uid, createCirclePortraitCanvas(canvas, UNITS[uid].rarity));
         this.portraits.set(uid, canvas.toDataURL('image/jpeg', 0.92));
         this.emit();
@@ -262,29 +218,6 @@ class SpriteAtlas {
     this.loadNineSliceCssVar('--skin-steel-9slice', uiBtnSteel9SliceUrl, 520);
     this.loadNineSliceCssVar('--skin-gold-9slice', uiBtnGold9SliceUrl, 520);
     this.loadNineSliceCssVar('--skin-gauge-9slice', uiGaugeSlot9SliceUrl, 520);
-  }
-
-  private loadSpriteSheet(
-    url: string,
-    regions: Array<{ key: SpriteKey; fx: number; fy: number; fw: number; fh: number }>
-  ): void {
-    const img = new Image();
-    img.src = url;
-    img.onload = () => {
-      const iw = img.naturalWidth;
-      const ih = img.naturalHeight;
-      for (const r of regions) {
-        const clean = chromaKeyAndCrop(
-          img,
-          Math.floor(iw * r.fx),
-          Math.floor(ih * r.fy),
-          Math.floor(iw * r.fw),
-          Math.floor(ih * r.fh),
-          144
-        );
-        this.registerSprite(r.key, clean);
-      }
-    };
   }
 
   private registerSprite(key: SpriteKey, clean: HTMLCanvasElement): void {
@@ -344,11 +277,6 @@ class SpriteAtlas {
     return this.portraits.get(unitId) ?? null;
   }
 
-  public getPortraitCanvas(unitId: UnitId): HTMLCanvasElement | null {
-    if (!this.initialized) this.init();
-    return this.portraitCanvases.get(unitId) ?? null;
-  }
-
   public getCirclePortraitCanvas(unitId: UnitId): HTMLCanvasElement | null {
     if (!this.initialized) this.init();
     return this.circlePortraitCanvases.get(unitId) ?? null;
@@ -371,10 +299,6 @@ class SpriteAtlas {
   public getTexture(key: TextureKey): HTMLImageElement | null {
     if (!this.initialized) this.init();
     return this.textures.get(key) ?? null;
-  }
-
-  public getMetalTexture(): HTMLImageElement | null {
-    return this.getTexture('metal');
   }
 }
 
