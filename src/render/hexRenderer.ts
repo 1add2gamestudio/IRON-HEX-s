@@ -208,13 +208,13 @@ export function drawBakedUnrevealedEmblem(
   tile: HexTile,
   cam: CameraTransform,
   canFlip: boolean,
-  isConnectedPlayer = false
+  isFrontierPlayer = false
 ): void {
   if (tile.revealed) return;
   const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
   ctx.save();
   ctx.translate(sx, sy);
-  drawUnrevealedEmblem(ctx, tile, cam.scale, canFlip, isConnectedPlayer);
+  drawUnrevealedEmblem(ctx, tile, cam.scale, canFlip, isFrontierPlayer);
   ctx.restore();
 }
 
@@ -559,15 +559,19 @@ function drawUnrevealedEmblem(
   tile: HexTile,
   scale: number,
   canFlip: boolean,
-  isConnectedPlayer: boolean
+  isFrontierPlayer: boolean
 ): void {
   const isMystery = tile.intent === 'mystery';
   const isEnemyTile = tile.owner === 'enemy';
 
   if (isEnemyTile) {
-    ctx.globalAlpha = 0.62;
-  } else if (!isConnectedPlayer) {
-    ctx.globalAlpha = 0.56;
+    ctx.globalAlpha = 0.52;
+  } else if (!isFrontierPlayer) {
+    // Locked deeper hexes (not adjacent to any built structure yet) stay noticeably dimmed
+    ctx.globalAlpha = 0.4;
+  } else if (!canFlip) {
+    // Active frontier ring tile (adjacent to a player building, waiting for enough gold)
+    ctx.globalAlpha = 0.94;
   }
 
   if (isMystery) {
@@ -577,7 +581,13 @@ function drawUnrevealedEmblem(
     ctx.arc(0, 2.2, r + 1.8, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = canFlip ? '#0EA5E9' : isEnemyTile ? '#4C1D1B' : '#1E4658';
+    ctx.fillStyle = canFlip
+      ? '#0EA5E9'
+      : isEnemyTile
+        ? '#4C1D1B'
+        : isFrontierPlayer
+          ? '#1D5B72'
+          : '#162C36';
     ctx.strokeStyle = DIESEL_PALETTE.ink;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -585,7 +595,11 @@ function drawUnrevealedEmblem(
     ctx.fill();
     ctx.stroke();
 
-    ctx.strokeStyle = canFlip ? 'rgba(186, 230, 253, 0.78)' : 'rgba(148, 200, 220, 0.35)';
+    ctx.strokeStyle = canFlip
+      ? 'rgba(186, 230, 253, 0.85)'
+      : isFrontierPlayer
+        ? 'rgba(134, 239, 172, 0.65)'
+        : 'rgba(148, 200, 220, 0.25)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.76, 0, Math.PI * 2);
@@ -597,7 +611,7 @@ function drawUnrevealedEmblem(
     ctx.lineWidth = 3.2;
     ctx.strokeStyle = DIESEL_PALETTE.ink;
     ctx.strokeText('?', 0, 1);
-    ctx.fillStyle = canFlip ? '#F0FDFA' : '#BAE6FD';
+    ctx.fillStyle = canFlip ? '#F0FDFA' : isFrontierPlayer ? '#E0F2FE' : '#94A3B8';
     ctx.fillText('?', 0, 1);
     return;
   }
@@ -606,18 +620,20 @@ function drawUnrevealedEmblem(
   const plateW = scale * 1.06;
   const plateH = scale * 0.94;
   ctx.fillStyle = canFlip
-    ? 'rgba(28, 22, 10, 0.82)'
+    ? 'rgba(28, 22, 10, 0.86)'
     : isEnemyTile
       ? 'rgba(34, 12, 10, 0.62)'
-      : 'rgba(10, 20, 14, 0.72)';
+      : isFrontierPlayer
+        ? 'rgba(12, 30, 18, 0.8)'
+        : 'rgba(10, 16, 14, 0.58)';
   ctx.strokeStyle = canFlip
     ? '#FACC15'
     : isEnemyTile
       ? 'rgba(248, 113, 113, 0.4)'
-      : isConnectedPlayer
-        ? 'rgba(134, 239, 172, 0.48)'
-        : 'rgba(148, 163, 184, 0.35)';
-  ctx.lineWidth = canFlip ? 1.8 : 1.2;
+      : isFrontierPlayer
+        ? 'rgba(134, 239, 172, 0.78)'
+        : 'rgba(148, 163, 184, 0.28)';
+  ctx.lineWidth = canFlip ? 1.9 : isFrontierPlayer ? 1.5 : 1.1;
   ctx.beginPath();
   ctx.roundRect(-plateW / 2, -plateH / 2, plateW, plateH, scale * 0.2);
   ctx.fill();

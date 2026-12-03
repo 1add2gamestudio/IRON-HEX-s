@@ -98,6 +98,22 @@ export function isConnectedToKeep(
   return getConnectedOwnerKeys(keepKey, tiles, owner).has(tileKey);
 }
 
+/**
+ * Frontier chain-expansion rule: an unsealed tile is buildable ONLY if it belongs to the owner,
+ * is connected to the owner's Keep through contiguous same-color territory, AND is directly
+ * adjacent (1 hex) to the owner's Keep terrace or an already-built intact structure (revealed tile).
+ */
+export function isFrontierBuildableTile(
+  tile: HexTile | undefined,
+  tiles: Map<string, HexTile>,
+  connectedKeys: ReadonlySet<string>,
+  owner: 'player' | 'enemy'
+): boolean {
+  if (!tile || tile.revealed || tile.owner !== owner) return false;
+  if (!connectedKeys.has(tile.key)) return false;
+  return isAdjacentToOwner(tile, tiles, owner);
+}
+
 interface RowSpec {
   r: number;
   cols: number[]; // offset column index (col = q + floor(r/2))
@@ -210,10 +226,10 @@ function getStarterMineSpec(stageId: number): { rAbs: number; col: number } {
     return { rAbs: 7, col: -2 };
   }
   const variant = (stageId - 1) % 5;
-  if (variant === 1) return { rAbs: 7, col: 1 }; // Right flank starter mine
-  if (variant === 2) return { rAbs: 6, col: 0 }; // Forward central starter mine
-  if (variant === 3) return { rAbs: 6, col: -2 }; // Outer west flank starter mine
-  if (variant === 4) return { rAbs: 6, col: 2 }; // Outer east flank starter mine
+  if (variant === 1) return { rAbs: 7, col: 1 }; // Right flank starter mine (adjacent to Keep terrace)
+  if (variant === 2) return { rAbs: 6, col: 0 }; // Forward central starter mine (adjacent to Keep terrace)
+  if (variant === 3) return { rAbs: 6, col: -1 }; // Forward west starter mine (adjacent to Keep terrace)
+  if (variant === 4) return { rAbs: 6, col: 1 }; // Forward east starter mine (adjacent to Keep terrace)
   return { rAbs: 7, col: -2 };
 }
 

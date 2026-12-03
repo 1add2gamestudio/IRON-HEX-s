@@ -462,14 +462,14 @@ export class BattleCanvasController {
       const tile = this.sortedTiles[i];
       drawHexTileBase(bctx, tile, bakeCam, false, topo);
       if (!tile.revealed) {
-        const isConnectedPlayer =
-          tile.owner === 'player' && this.engine.isPlayerTileConnected(tile.key);
+        const isFrontierPlayer =
+          tile.owner === 'player' && this.engine.isPlayerTileFrontier(tile.key);
         drawBakedUnrevealedEmblem(
           bctx,
           tile,
           bakeCam,
           this.flippableSet.has(tile.key),
-          isConnectedPlayer
+          isFrontierPlayer
         );
       }
     }

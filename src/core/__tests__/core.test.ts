@@ -181,10 +181,10 @@ test('Economy & 4-Rarity-Slot Squad: drop rates (65/28/7 · 10/55/30/5 · 45/55)
     rng: () => 0.1,
   });
   assert.notEqual(res.outcome, 'empty');
-  assert.equal(getMineYield(50, false), 20);
-  assert.equal(getMineYield(50, true), 30);
-  assert.equal(getMineYield(100, false), 32);
-  assert.equal(getMineYield(250, false), 52);
+  assert.equal(getMineYield(50, false), 14);
+  assert.equal(getMineYield(50, true), 21);
+  assert.equal(getMineYield(100, false), 24);
+  assert.equal(getMineYield(250, false), 42);
 
   // 4-Rarity-Slot Squad rules: default save has 1 Common unit; swapping same rarity replaces it;
   // unlocking a new rarity auto-equips it into that rarity's slot.
@@ -584,9 +584,9 @@ test('Phase 1 #8: Barracks at unit cap reclaims lower-rarity rear unit instead o
   });
 
   engine.units.length = 0;
-  // Fill all 56 player unit slots with common units
+  // Fill all 26 player unit slots with common units
   const playerKeep = engine.tiles.get(engine.playerKeepKey)!;
-  for (let i = 0; i < 56; i++) {
+  for (let i = 0; i < 26; i++) {
     engine.units.push({
       id: `common_${i}`,
       unitId: 'trench_warden',
@@ -619,21 +619,21 @@ test('Phase 1 #8: Barracks at unit cap reclaims lower-rarity rear unit instead o
     maxHp: 300,
     tier: 250,
     unitId: 'siege_dreadnought',
-    timer: 7.45,
-    interval: 7.5,
+    timer: 10.95,
+    interval: 11.0,
     hitFlash: 0,
   };
 
   engine.step(0.1);
 
   const spawnedLeg = engine.units.filter((u) => !u.dead && u.unitId === 'siege_dreadnought');
-  assert.equal(spawnedLeg.length, 1, 'Legendary barracks must spawn even at 56-unit cap');
+  assert.equal(spawnedLeg.length, 1, 'Legendary barracks must spawn even at 26-unit cap');
   assert.ok(
     tile.building !== null && tile.building.timer < tile.building.interval,
     'Barracks timer must reset after spawning instead of staying stuck at full circle'
   );
   const alivePlayer = engine.units.filter((u) => !u.dead && u.owner === 'player');
-  assert.ok(alivePlayer.length <= 56, 'Player unit count stays within 56 cap after reclamation');
+  assert.ok(alivePlayer.length <= 26, 'Player unit count stays within 26 cap after reclamation');
 });
 
 test('Phase 1 #12: Smart targeting intercepts left-lane Keep invaders and Healers escort allies', () => {
@@ -738,7 +738,7 @@ test('Phase 1 #12: Smart targeting intercepts left-lane Keep invaders and Healer
   );
 });
 
-test('Phase 2 #15: Strict Red/Green 50/50 split, paint unsealed on entry, Keep-connected BFS & infinite rebuild', () => {
+test('Phase 2 #15: Strict Red/Green 50/50 split, building-adjacent frontier chain expansion & infinite rebuild', () => {
   const save = createDefaultSave();
   const engine = new BattleEngine({
     stage: getStageDef(2),
@@ -756,12 +756,42 @@ test('Phase 2 #15: Strict Red/Green 50/50 split, paint unsealed on entry, Keep-c
   }
   assert.ok(Math.abs(greenCount - redCount) <= 10, `Expected balanced 50/50 split, got ${greenCount} green vs ${redCount} red`);
 
-  // 2. Keep-connected BFS allows building on connected Green tiles, blocks Red tiles, and blocks cut-off Green pockets
+  // 2. Building-adjacent frontier rule:
+  //    - Distant green tiles NOT adjacent to Keep/buildings are blocked even with abundant gold
+  //    - Only green tiles adjacent to the Keep terrace (or a built structure) can be flipped
   engine.playerGold = 1000;
-  const connectedGreen = [...engine.tiles.values()].find(
-    (t) => !t.revealed && t.owner === 'player' && engine.isPlayerTileConnected(t.key)
+  const distantGreen = [...engine.tiles.values()].find(
+    (t) =>
+      !t.revealed &&
+      t.owner === 'player' &&
+      t.r <= 4 &&
+      engine.isPlayerTileConnected(t.key) &&
+      !isAdjacentToOwner(t, engine.tiles, 'player')
   )!;
-  assert.equal(engine.canPlayerFlip(connectedGreen.key), true);
+  assert.ok(distantGreen, 'Map should contain distant green tiles behind the frontline');
+  assert.equal(
+    engine.canPlayerFlip(distantGreen.key),
+    false,
+    'Distant green tile NOT adjacent to any revealed structure must NOT be buildable yet'
+  );
+
+  // Pick a non-mystery frontier tile (row 6) directly adjacent to Keep terrace, and a row 5 neighbor only touching it
+  const frontierGreen = [...engine.tiles.values()].find(
+    (t) => !t.revealed && t.owner === 'player' && t.r === 6 && t.intent !== 'mystery' && engine.isPlayerTileFrontier(t.key)
+  )!;
+  assert.ok(frontierGreen, 'Should find a buildable frontier tile on row 6');
+  assert.equal(engine.canPlayerFlip(frontierGreen.key), true);
+
+  const chainedNeighbor = [...engine.tiles.values()].find(
+    (t) =>
+      !t.revealed &&
+      t.owner === 'player' &&
+      t.r === 5 &&
+      !engine.isPlayerTileFrontier(t.key) &&
+      Math.abs(t.q - frontierGreen.q) + Math.abs(t.r - frontierGreen.r) + Math.abs((t.q + t.r) - (frontierGreen.q + frontierGreen.r)) === 2
+  )!;
+  assert.ok(chainedNeighbor, 'Should find a row-5 green tile adjacent to frontierGreen');
+  assert.equal(engine.canPlayerFlip(chainedNeighbor.key), false, 'Row-5 tile locked before building row-6 link');
 
   const redTile = [...engine.tiles.values()].find((t) => !t.revealed && t.owner === 'enemy')!;
   assert.equal(engine.canPlayerFlip(redTile.key), false);
@@ -779,19 +809,24 @@ test('Phase 2 #15: Strict Red/Green 50/50 split, paint unsealed on entry, Keep-c
   );
   assert.equal(engine.canPlayerFlip(enemyKeepNeighbor.key), false);
 
-  // 3. Build on connectedGreen, then destroy its building -> reverts to unsealed rebuildable tile!
-  assert.equal(engine.flipTileByPlayer(connectedGreen.key), true);
-  assert.equal(connectedGreen.revealed, true);
-  assert.ok(connectedGreen.building !== null);
+  // 3. Build on frontierGreen -> immediately unlocks chainedNeighbor!
+  assert.equal(engine.flipTileByPlayer(frontierGreen.key), true);
+  assert.equal(frontierGreen.revealed, true);
+  assert.ok(frontierGreen.building !== null);
+  assert.equal(
+    engine.canPlayerFlip(chainedNeighbor.key),
+    true,
+    'Building on frontierGreen must unlock its adjacent row-5 green tile'
+  );
 
-  // Simulate enemy unit destroying the building via step
-  connectedGreen.building!.hp = 1;
+  // 4. Destroy frontierGreen's building -> reverts to unsealed rebuildable tile AND snaps frontier back!
+  frontierGreen.building!.hp = 1;
   engine.units.push({
     id: 'e_demo',
     unitId: 'trench_warden',
     owner: 'enemy',
-    x: connectedGreen.x,
-    y: connectedGreen.y,
+    x: frontierGreen.x,
+    y: frontierGreen.y,
     hp: 300,
     maxHp: 300,
     atk: 50,
@@ -806,14 +841,26 @@ test('Phase 2 #15: Strict Red/Green 50/50 split, paint unsealed on entry, Keep-c
     attackCooldownMult: 1,
   });
   engine.step(0.05);
-  assert.equal(connectedGreen.building, null, 'Destroyed building should clear');
-  assert.equal(connectedGreen.revealed, false, 'Destroyed building tile should revert to unsealed rebuildable plot');
+  assert.equal(frontierGreen.building, null, 'Destroyed building should clear');
+  assert.equal(frontierGreen.revealed, false, 'Destroyed building tile should revert to unsealed rebuildable plot');
 
-  // If still green & Keep-connected, player can rebuild infinitely!
-  connectedGreen.owner = 'player';
+  // Re-assert green ownership on destroyed plot: rebuildable immediately, while row-5 tile locks again!
+  frontierGreen.owner = 'player';
   engine.boardVersion++;
   engine.playerGold = 1000;
-  assert.equal(engine.canPlayerFlip(connectedGreen.key), true, 'Destroyed connected plot must be infinitely rebuildable');
+  assert.equal(engine.canPlayerFlip(frontierGreen.key), true, 'Destroyed frontier plot must be infinitely rebuildable');
+  assert.equal(engine.canPlayerFlip(chainedNeighbor.key), false, 'Losing forward link snaps frontier back');
+
+  // 5. Verify all 20 stages place their starter mine directly adjacent to the Keep terrace on both sides
+  for (const st of STAGES) {
+    const m = buildIslandMap(st.topology, st.id, 1, 1);
+    const pMine = m.tiles.get(m.playerMineKey)!;
+    assert.equal(
+      isAdjacentToOwner(pMine, m.tiles, 'player'),
+      true,
+      `Stage ${st.id} starter mine (${pMine.key}) must be adjacent to player Keep terrace`
+    );
+  }
 });
 
 test('Phase 2 #9/#11/#3: Melee > Ranged stats, dramatic White<Blue<Purple<Gold ladder, and Keep Garrison comeback', () => {
@@ -830,6 +877,16 @@ test('Phase 2 #9/#11/#3: Melee > Ranged stats, dramatic White<Blue<Purple<Gold l
   // Dramatic rarity power ladder: Gold Melee has > 2.5x HP and > 2x ATK of White Melee
   assert.ok(UNITS.siege_dreadnought.baseHp >= UNITS.trench_warden.baseHp * 2.5);
   assert.ok(UNITS.siege_dreadnought.baseAtk >= UNITS.trench_warden.baseAtk * 2.2);
+
+  // Squad sizes: ALL White & Blue units are 2-unit squads; ALL Epic & Legendary units are 1-unit elites
+  for (const def of Object.values(UNITS)) {
+    const expectedSize = def.rarity === 'common' || def.rarity === 'rare' ? 2 : 1;
+    assert.equal(
+      def.squadSize,
+      expectedSize,
+      `Unit ${def.id} (${def.rarity}) should have squadSize ${expectedSize}`
+    );
+  }
 
   // Keep Last-Stand Garrison triggers at <= 50% Keep HP with defenders + emergency gold
   const save = createDefaultSave();
@@ -867,10 +924,10 @@ test('Phase 2 #9/#11/#3: Melee > Ranged stats, dramatic White<Blue<Purple<Gold l
 
   const garrisonUnits = engine.units.filter((u) => !u.dead && u.owner === 'player');
   assert.ok(garrisonUnits.length > 0, 'Dropping below 50% Keep HP must deploy Keep Garrison defenders');
-  assert.ok(engine.playerGold >= goldBefore + 50, 'Keep Garrison must grant emergency defense gold');
+  assert.ok(engine.playerGold >= goldBefore + 45, 'Keep Garrison must grant emergency defense gold');
 });
 
-test('Phase 3 #16: Epic/Legendary spawn shockwave & banner + enemy building demolition +15g raid bounty streak', () => {
+test('Phase 3 #16: Epic/Legendary spawn shockwave & banner + enemy building demolition +12g raid bounty streak', () => {
   const save = createDefaultSave();
   save.units.siege_dreadnought.unlocked = true;
   save.activeDeck = ['trench_warden', 'siege_dreadnought'];
@@ -955,7 +1012,7 @@ test('Phase 3 #16: Epic/Legendary spawn shockwave & banner + enemy building demo
   const goldBeforeRaid = engine.playerGold;
   engine.step(0.05);
   assert.equal(engine.buildingsDestroyed, 2, 'Both enemy buildings should be demolished');
-  assert.ok(engine.playerGold >= goldBeforeRaid + 30, 'Each demolished enemy building must award +15g raid bounty');
+  assert.ok(engine.playerGold >= goldBeforeRaid + 24, 'Each demolished enemy building must award +12g raid bounty');
   assert.equal(
     engine.getSnapshot().lastBanner,
     'breach_streak',

@@ -1,5 +1,5 @@
 import type { HexTile, UnitEntity } from '../types/game';
-import { getConnectedOwnerKeys, worldDistance } from './hexMath';
+import { getConnectedOwnerKeys, isFrontierBuildableTile, worldDistance } from './hexMath';
 
 export interface AiDecisionParams {
   tiles: Map<string, HexTile>;
@@ -63,8 +63,8 @@ export function chooseAiFlipTarget(params: AiDecisionParams): HexTile | null {
   }
 
   for (const tile of tiles.values()) {
-    if (tile.revealed || tile.owner !== 'enemy' || tile.cost > aiGold) continue;
-    if (!connected.has(tile.key)) continue;
+    if (tile.cost > aiGold) continue;
+    if (!isFrontierBuildableTile(tile, tiles, connected, 'enemy')) continue;
 
     // Avoid building fragile structures right on top of a hostile player squad
     const hostileRightOnTile = units.some(

@@ -123,7 +123,7 @@ function makeBuilding(
     };
   }
   const baseHp = BUILDING_STATS.barracksHp[tier] ?? 280;
-  const interval = BUILDING_STATS.barracksInterval[tier] ?? 6.2;
+  const interval = BUILDING_STATS.barracksInterval[tier] ?? 9.5;
   return {
     id: nextId(),
     kind: 'barracks',
@@ -175,7 +175,7 @@ export function resolveTileFlip(tile: HexTile, ctx: EconomyContext): FlipResolut
         goldRefund: 0,
       };
     }
-    return { outcome: 'cache', building: null, goldRefund: 65 };
+    return { outcome: 'cache', building: null, goldRefund: 50 };
   }
 
   // Explicitly marked Gold Mine tiles always construct a Gold Mine
@@ -207,7 +207,7 @@ export function resolveTileFlip(tile: HexTile, ctx: EconomyContext): FlipResolut
 
 export function getMineYield(tier: TileCost | 0, isOverclock: boolean): number {
   let base = BUILDING_STATS.mineYieldBase;
-  if (tier >= 250) base = 52;
-  else if (tier >= 100) base = 32;
+  if (tier >= 250) base = 42;
+  else if (tier >= 100) base = 24;
   return isOverclock ? Math.round(base * 1.5) : base;
 }

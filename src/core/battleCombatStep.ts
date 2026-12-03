@@ -18,7 +18,7 @@ import {
 import { getMineYield } from './economy';
 import { findNearestTileKey, findNextHexOnPath } from './hexMath';
 
-const MAX_UNITS_PER_OWNER = 56;
+const MAX_UNITS_PER_OWNER = 26;
 const MAX_PROJECTILES = 72;
 
 const RARITY_SPAWN_PRIORITY: Record<'common' | 'rare' | 'epic' | 'legendary', number> = {
@@ -680,9 +680,9 @@ function damageBuilding(ctx: BattleSimContext, tile: HexTile, dmg: number): void
     ctx.burst(tile.x, tile.y, '#FAD02C', wasKeep ? 12 : 6, 'cog');
     if (!wasKeep) {
       if (b.owner === 'enemy') {
-        ctx.addGold('player', 15);
+        ctx.addGold('player', 12);
         ctx.burst(tile.x, tile.y, '#FACC15', 1, 'ring');
-        ctx.addFloat(tile.x, tile.y - 0.65, '+15g BREACH!', '#FDE047', 1.15);
+        ctx.addFloat(tile.x, tile.y - 0.65, '+12g BREACH!', '#FDE047', 1.15);
       }
       tile.building = null;
       // Destroyed plots immediately revert to unsealed buildable sites so connected territory can rebuild infinitely

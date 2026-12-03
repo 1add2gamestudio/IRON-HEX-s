@@ -24,7 +24,7 @@ import {
 import { appendBurstParticles, createSquadEntities } from './battleQueries';
 import { countTerritories, evaluateBattleOutcome } from './combat';
 import { getMineYield, resolveTileFlip } from './economy';
-import { buildIslandMap, getConnectedOwnerKeys } from './hexMath';
+import { buildIslandMap, getConnectedOwnerKeys, isFrontierBuildableTile } from './hexMath';
 
 const GARRISON_RARITY_PRIORITY: Record<Rarity, number> = {
   legendary: 4,
@@ -145,9 +145,9 @@ export class BattleEngine {
     ) as Record<UnitId, number>;
 
     this.playerPassiveIncome = getKeepStats(opts.save.keepLevel).passiveIncome;
-    this.playerGold = (opts.stage.id === 1 ? 85 : 70) + (opts.bonusStartingGold ?? 0);
-    this.aiGold = opts.stage.id === 1 ? 65 : 80 + opts.stage.id * 5;
-    this.aiTimer = opts.stage.id === 1 ? 1.8 : 1.0;
+    this.playerGold = (opts.stage.id === 1 ? 70 : 60) + (opts.bonusStartingGold ?? 0);
+    this.aiGold = opts.stage.id === 1 ? 55 : 62 + opts.stage.id * 3;
+    this.aiTimer = opts.stage.id === 1 ? 2.6 : 1.6;
     this.timeRemaining = opts.stage.matchSeconds;
 
     const runTut = Boolean(opts.enableTutorial && opts.stage.id === 1);
@@ -174,12 +174,25 @@ export class BattleEngine {
     return this.playerConnectedKeys.has(tileKey);
   }
 
+  public isPlayerTileFrontier(tileKey: string): boolean {
+    this.ensureConnectedSets();
+    return isFrontierBuildableTile(
+      this.tiles.get(tileKey),
+      this.tiles,
+      this.playerConnectedKeys,
+      'player'
+    );
+  }
+
   private seedEnemyStartingOutposts(): void {
     this.ensureConnectedSets();
-    // Stage 3+: Enemy starts with an operational Mine; Stage 6+: also an operational Barracks for immediate frontline pressure!
+    // Stage 3+: Enemy starts with an operational Mine on its frontier; Stage 6+: also an operational Barracks!
     if (this.stage.id >= 3) {
       const starterMine = [...this.tiles.values()].find(
-        (t) => !t.revealed && t.owner === 'enemy' && t.r < 0 && t.fixedMine && this.enemyConnectedKeys.has(t.key)
+        (t) =>
+          t.r < 0 &&
+          t.fixedMine &&
+          isFrontierBuildableTile(t, this.tiles, this.enemyConnectedKeys, 'enemy')
       );
       if (starterMine) {
         this.executeFlip(starterMine, 'enemy');
@@ -190,11 +203,9 @@ export class BattleEngine {
       this.ensureConnectedSets();
       const starterBarracks = [...this.tiles.values()].find(
         (t) =>
-          !t.revealed &&
-          t.owner === 'enemy' &&
           t.r <= -6 &&
           t.intent === 'barracks' &&
-          this.enemyConnectedKeys.has(t.key)
+          isFrontierBuildableTile(t, this.tiles, this.enemyConnectedKeys, 'enemy')
       );
       if (starterBarracks) {
         this.executeFlip(starterBarracks, 'enemy');
@@ -215,7 +226,7 @@ export class BattleEngine {
       return false;
     }
     if (this.playerGold < tile.cost) return false;
-    return this.isPlayerTileConnected(tileKey);
+    return this.isPlayerTileFrontier(tileKey);
   }
 
   public flipTileByPlayer(tileKey: string): boolean {
@@ -232,7 +243,7 @@ export class BattleEngine {
           tile.owner === 'player' &&
           matchesTutorial &&
           this.playerGold < tile.cost &&
-          this.isPlayerTileConnected(tileKey)
+          this.isPlayerTileFrontier(tileKey)
         ) {
           this.events.onHaptic?.('error');
           this.events.onSfx?.('hit');
@@ -344,13 +355,13 @@ export class BattleEngine {
     }
 
     if (owner === 'player') {
-      const bonusGold = waves === 2 ? 85 : 55;
+      const bonusGold = waves === 2 ? 65 : 45;
       this.playerGold += bonusGold;
       this.addFloat(keepTile.x, keepTile.y - 0.85, `GARRISON +${bonusGold}g!`, '#86EFAC', 1.25);
       this.lastBanner = 'garrison_player';
       this.bannerTimer = 2.8;
     } else {
-      this.aiGold += 45;
+      this.aiGold += 35;
       this.addFloat(keepTile.x, keepTile.y + 0.85, 'ENEMY GARRISON!', '#FCA5A5', 1.2);
       this.lastBanner = 'garrison_enemy';
       this.bannerTimer = 2.6;
@@ -391,7 +402,7 @@ export class BattleEngine {
       barracks: { text: 'BARRACKS', color: '#86EFAC' },
       tower: { text: 'TURRET', color: '#93C5FD' },
       empty: { text: '+5g', color: '#CBD5E1' },
-      cache: { text: '+65g!', color: '#FDE047' },
+      cache: { text: '+50g!', color: '#FDE047' },
     };
     const pop = labelMap[outcome] ?? { text: 'OPEN', color: '#FFFFFF' };
     this.addFloat(tile.x, tile.y - 0.35, pop.text, pop.color, 1.05);

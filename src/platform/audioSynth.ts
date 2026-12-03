@@ -97,6 +97,228 @@ export function playBrass(
   safeStartStop(osc2, time, time + dur + 0.12);
 }
 
+/** Velvety symphonic strings / cello ensemble pad (warm lowpass, zero harsh buzz) */
+export function playWarmStrings(
+  sc: SynthContext,
+  dest: AudioNode,
+  midi: number,
+  time: number,
+  dur: number,
+  vol: number,
+  sendReverb = 0.42
+): void {
+  const { ctx } = sc;
+  const freq = midiToHz(midi);
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const lpf = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+
+  osc1.type = 'sawtooth';
+  osc2.type = 'triangle';
+  osc1.frequency.setValueAtTime(freq, time);
+  osc2.frequency.setValueAtTime(freq, time);
+  osc1.detune.setValueAtTime(-7, time);
+  osc2.detune.setValueAtTime(7, time);
+
+  lpf.type = 'lowpass';
+  lpf.Q.setValueAtTime(0.85, time);
+  const cut = Math.min(1450, Math.max(320, freq * 2.6));
+  lpf.frequency.setValueAtTime(Math.max(220, cut * 0.65), time);
+  lpf.frequency.linearRampToValueAtTime(cut, time + Math.min(0.28, dur * 0.4));
+  lpf.frequency.exponentialRampToValueAtTime(Math.max(200, cut * 0.6), time + dur + 0.12);
+
+  const atk = Math.min(0.24, dur * 0.32);
+  env.gain.setValueAtTime(0.0001, time);
+  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + atk);
+  env.gain.setValueAtTime(Math.max(0.0002, vol * 0.86), time + Math.max(atk + 0.02, dur * 0.78));
+  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.22);
+
+  osc1.connect(lpf);
+  osc2.connect(lpf);
+  lpf.connect(env);
+  env.connect(dest);
+
+  let revGain: GainNode | null = null;
+  if (sendReverb > 0) {
+    revGain = ctx.createGain();
+    revGain.gain.setValueAtTime(sendReverb, time);
+    env.connect(revGain);
+    revGain.connect(sc.reverbSend);
+  }
+
+  const nodes: AudioNode[] = revGain ? [osc1, osc2, lpf, env, revGain] : [osc1, osc2, lpf, env];
+  sc.trackVoice(osc1, nodes);
+  safeStartStop(osc1, time, time + dur + 0.26);
+  safeStartStop(osc2, time, time + dur + 0.26);
+}
+
+/** Expressive heroic French Horn melody voice with warm orchestral swell */
+export function playFrenchHorn(
+  sc: SynthContext,
+  dest: AudioNode,
+  midi: number,
+  time: number,
+  dur: number,
+  vol: number,
+  bright = 1.0,
+  sendReverb = 0.4
+): void {
+  const { ctx } = sc;
+  const freq = midiToHz(midi);
+  const oscMain = ctx.createOscillator();
+  const oscBody = ctx.createOscillator();
+  const bodyGain = ctx.createGain();
+  const lpf = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+
+  oscMain.type = 'sawtooth';
+  oscBody.type = 'sine';
+  oscMain.frequency.setValueAtTime(freq, time);
+  oscBody.frequency.setValueAtTime(freq, time);
+  oscMain.detune.setValueAtTime(3, time);
+  bodyGain.gain.setValueAtTime(0.55, time);
+
+  lpf.type = 'lowpass';
+  lpf.Q.setValueAtTime(1.15, time);
+  const swellCut = Math.min(2200, Math.max(460, freq * 3.1 * bright));
+  const susCut = Math.min(1350, Math.max(320, freq * 1.75 * bright));
+  lpf.frequency.setValueAtTime(Math.max(240, freq * 1.1), time);
+  lpf.frequency.exponentialRampToValueAtTime(swellCut, time + Math.min(0.11, dur * 0.35));
+  lpf.frequency.exponentialRampToValueAtTime(susCut, time + dur);
+
+  const atk = Math.min(0.075, dur * 0.28);
+  env.gain.setValueAtTime(0.0001, time);
+  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + atk);
+  env.gain.setValueAtTime(Math.max(0.0002, vol * 0.84), time + Math.max(atk + 0.01, dur * 0.76));
+  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.16);
+
+  oscMain.connect(lpf);
+  oscBody.connect(bodyGain);
+  bodyGain.connect(lpf);
+  lpf.connect(env);
+  env.connect(dest);
+
+  let revGain: GainNode | null = null;
+  if (sendReverb > 0) {
+    revGain = ctx.createGain();
+    revGain.gain.setValueAtTime(sendReverb, time);
+    env.connect(revGain);
+    revGain.connect(sc.reverbSend);
+  }
+
+  const nodes: AudioNode[] = revGain
+    ? [oscMain, oscBody, bodyGain, lpf, env, revGain]
+    : [oscMain, oscBody, bodyGain, lpf, env];
+  sc.trackVoice(oscMain, nodes);
+  safeStartStop(oscMain, time, time + dur + 0.19);
+  safeStartStop(oscBody, time, time + dur + 0.19);
+}
+
+/** Atmospheric dark orchestral harp / muted piano pluck */
+export function playHarpPluck(
+  sc: SynthContext,
+  dest: AudioNode,
+  midi: number,
+  time: number,
+  dur: number,
+  vol: number,
+  sendReverb = 0.44
+): void {
+  const { ctx } = sc;
+  const freq = midiToHz(midi);
+  const fund = ctx.createOscillator();
+  const harm = ctx.createOscillator();
+  const harmGain = ctx.createGain();
+  const lpf = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+
+  fund.type = 'triangle';
+  fund.frequency.setValueAtTime(freq, time);
+  harm.type = 'sine';
+  harm.frequency.setValueAtTime(freq * 2, time);
+  harmGain.gain.setValueAtTime(0.28, time);
+  harmGain.gain.exponentialRampToValueAtTime(0.01, time + Math.min(0.18, dur * 0.5));
+
+  lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(Math.min(3000, freq * 5), time);
+  lpf.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.4), time + dur);
+
+  env.gain.setValueAtTime(0.0001, time);
+  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.008);
+  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
+
+  fund.connect(lpf);
+  harm.connect(harmGain);
+  harmGain.connect(lpf);
+  lpf.connect(env);
+  env.connect(dest);
+
+  let revGain: GainNode | null = null;
+  if (sendReverb > 0) {
+    revGain = ctx.createGain();
+    revGain.gain.setValueAtTime(sendReverb, time);
+    env.connect(revGain);
+    revGain.connect(sc.reverbSend);
+  }
+
+  const nodes: AudioNode[] = revGain
+    ? [fund, harm, harmGain, lpf, env, revGain]
+    : [fund, harm, harmGain, lpf, env];
+  sc.trackVoice(fund, nodes);
+  safeStartStop(fund, time, time + dur + 0.12);
+  safeStartStop(harm, time, time + dur + 0.12);
+}
+
+/** Tuned orchestral war timpani / deep taiko drum */
+export function playWarTimpani(
+  sc: SynthContext,
+  dest: AudioNode,
+  midi: number,
+  time: number,
+  vol: number,
+  dur = 0.42
+): void {
+  const { ctx } = sc;
+  const targetHz = Math.max(44, Math.min(130, midiToHz(midi)));
+  const osc = ctx.createOscillator();
+  const over = ctx.createOscillator();
+  const overGain = ctx.createGain();
+  const lpf = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+  const revGain = ctx.createGain();
+
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(targetHz * 1.55, time);
+  osc.frequency.exponentialRampToValueAtTime(targetHz, time + 0.048);
+
+  over.type = 'triangle';
+  over.frequency.setValueAtTime(targetHz * 1.5, time);
+  overGain.gain.setValueAtTime(0.24, time);
+  overGain.gain.exponentialRampToValueAtTime(0.005, time + 0.12);
+
+  lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(340, time);
+
+  env.gain.setValueAtTime(0.0001, time);
+  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.006);
+  env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  revGain.gain.setValueAtTime(0.28, time);
+
+  osc.connect(lpf);
+  over.connect(overGain);
+  overGain.connect(lpf);
+  lpf.connect(env);
+  env.connect(dest);
+  env.connect(revGain);
+  revGain.connect(sc.reverbSend);
+
+  sc.trackVoice(osc, [osc, over, overGain, lpf, env, revGain]);
+  safeStartStop(osc, time, time + dur + 0.04);
+  safeStartStop(over, time, time + dur + 0.04);
+}
+
 /** Silky Rhodes / bell electric piano chord voice */
 export function playRhodes(
   sc: SynthContext,
@@ -476,6 +698,48 @@ export function playAnvil(
   for (const osc of oscs) {
     safeStartStop(osc, time, time + 0.26);
   }
+}
+
+/** Clean warm analog sub-bass / contrabass anchor */
+export function playDeepSub(
+  sc: SynthContext,
+  dest: AudioNode,
+  midi: number,
+  time: number,
+  dur: number,
+  vol: number
+): void {
+  const { ctx } = sc;
+  const freq = midiToHz(midi);
+  const sub = ctx.createOscillator();
+  const top = ctx.createOscillator();
+  const topGain = ctx.createGain();
+  const lpf = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+
+  sub.type = 'sine';
+  top.type = 'triangle';
+  sub.frequency.setValueAtTime(freq, time);
+  top.frequency.setValueAtTime(freq, time);
+  topGain.gain.setValueAtTime(0.32, time);
+
+  lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(Math.max(170, freq * 3.1), time);
+
+  env.gain.setValueAtTime(0.0001, time);
+  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.018);
+  env.gain.setValueAtTime(Math.max(0.0002, vol * 0.8), time + Math.max(0.03, dur * 0.7));
+  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
+
+  sub.connect(lpf);
+  top.connect(topGain);
+  topGain.connect(lpf);
+  lpf.connect(env);
+  env.connect(dest);
+
+  sc.trackVoice(sub, [sub, top, topGain, lpf, env]);
+  safeStartStop(sub, time, time + dur + 0.1);
+  safeStartStop(top, time, time + dur + 0.1);
 }
 
 /** Theme-specific high-craft Sound Effects (SFX) */

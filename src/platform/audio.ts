@@ -317,7 +317,7 @@ class AudioEngine {
       );
 
       this.nextStepTime += sixteenthSec;
-      this.currentStep = (this.currentStep + 1) % 128;
+      this.currentStep = (this.currentStep + 1) % 256;
       guard++;
     }
   }
