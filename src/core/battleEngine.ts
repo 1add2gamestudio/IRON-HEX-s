@@ -1,4 +1,5 @@
-import { BUILDING_STATS, getKeepStats } from '../data/units';
+import { BUILDING_STATS, getKeepStats, UNITS } from '../data/units';
+import type { HapticStrength } from '../platform/haptics';
 import type {
   BattleOutcome,
   BattleSnapshot,
@@ -6,6 +7,7 @@ import type {
   HexTile,
   Particle,
   Projectile,
+  Rarity,
   SaveData,
   StageDef,
   TutorialStepState,
@@ -19,14 +21,21 @@ import {
   stepProjectiles,
   stepUnits,
 } from './battleCombatStep';
-import { appendBurstParticles } from './battleQueries';
+import { appendBurstParticles, createSquadEntities } from './battleQueries';
 import { countTerritories, evaluateBattleOutcome } from './combat';
 import { getMineYield, resolveTileFlip } from './economy';
-import { buildIslandMap, isAdjacentToOwner } from './hexMath';
+import { buildIslandMap, getConnectedOwnerKeys } from './hexMath';
+
+const GARRISON_RARITY_PRIORITY: Record<Rarity, number> = {
+  legendary: 4,
+  epic: 3,
+  rare: 2,
+  common: 1,
+};
 
 export interface BattleEvents {
-  onSfx?: (kind: 'flip' | 'coin' | 'spawn' | 'hit' | 'boom' | 'victory' | 'defeat') => void;
-  onHaptic?: (strength: 'light' | 'medium' | 'heavy' | 'success' | 'error') => void;
+  onSfx?: (kind: 'flip' | 'coin' | 'spawn' | 'hit' | 'boom' | 'victory' | 'defeat' | 'epic_reveal') => void;
+  onHaptic?: (strength: HapticStrength) => void;
   onTutorialComplete?: () => void;
 }
 
@@ -88,6 +97,17 @@ export class BattleEngine {
   private lastBanner: string | null = null;
   private bannerTimer = 0;
   private overclockTriggered = false;
+  private keepWarn50Triggered = false;
+  private keepWarn25Triggered = false;
+  private playerGarrison50Triggered = false;
+  private playerGarrison25Triggered = false;
+  private enemyGarrison50Triggered = false;
+  private enemyGarrison25Triggered = false;
+  private lastKeepHitHapticSec = -10;
+  private lastEliteCalloutSec = -10;
+  private cachedConnVersion = -1;
+  private playerConnectedKeys = new Set<string>();
+  private enemyConnectedKeys = new Set<string>();
   private readonly playerBuildings: HexTile[] = [];
   private readonly enemyBuildings: HexTile[] = [];
   private readonly simCtx: BattleSimContext;
@@ -99,7 +119,7 @@ export class BattleEngine {
 
     const adaptive = getAdaptiveAiModifiers(opts.save.consecutiveLosses);
     this.enemyStatMult = Number((opts.stage.enemyStatMult * adaptive.statMult).toFixed(3));
-    this.enemyUnitLevel = Math.min(10, 1 + Math.floor(opts.stage.id / 2.5));
+    this.enemyUnitLevel = Math.min(10, 1 + Math.floor(opts.stage.id / 2.2));
     this.aiFlipCooldown = opts.stage.aiFlipCooldownSec * adaptive.cooldownMult;
 
     const map = buildIslandMap(
@@ -125,9 +145,9 @@ export class BattleEngine {
     ) as Record<UnitId, number>;
 
     this.playerPassiveIncome = getKeepStats(opts.save.keepLevel).passiveIncome;
-    this.playerGold = (opts.stage.id === 1 ? 85 : 65) + (opts.bonusStartingGold ?? 0);
-    this.aiGold = opts.stage.id === 1 ? 65 : 95 + opts.stage.id * 6;
-    this.aiTimer = opts.stage.id === 1 ? 1.8 : 0.9;
+    this.playerGold = (opts.stage.id === 1 ? 85 : 70) + (opts.bonusStartingGold ?? 0);
+    this.aiGold = opts.stage.id === 1 ? 65 : 80 + opts.stage.id * 5;
+    this.aiTimer = opts.stage.id === 1 ? 1.8 : 1.0;
     this.timeRemaining = opts.stage.matchSeconds;
 
     const runTut = Boolean(opts.enableTutorial && opts.stage.id === 1);
@@ -138,14 +158,28 @@ export class BattleEngine {
     };
 
     this.simCtx = this.createSimContext();
+    this.ensureConnectedSets();
     this.seedEnemyStartingOutposts();
   }
 
+  private ensureConnectedSets(): void {
+    if (this.cachedConnVersion === this.boardVersion) return;
+    this.playerConnectedKeys = getConnectedOwnerKeys(this.playerKeepKey, this.tiles, 'player');
+    this.enemyConnectedKeys = getConnectedOwnerKeys(this.enemyKeepKey, this.tiles, 'enemy');
+    this.cachedConnVersion = this.boardVersion;
+  }
+
+  public isPlayerTileConnected(tileKey: string): boolean {
+    this.ensureConnectedSets();
+    return this.playerConnectedKeys.has(tileKey);
+  }
+
   private seedEnemyStartingOutposts(): void {
+    this.ensureConnectedSets();
     // Stage 3+: Enemy starts with an operational Mine; Stage 6+: also an operational Barracks for immediate frontline pressure!
     if (this.stage.id >= 3) {
       const starterMine = [...this.tiles.values()].find(
-        (t) => !t.revealed && t.r < 0 && t.fixedMine && isAdjacentToOwner(t, this.tiles, 'enemy')
+        (t) => !t.revealed && t.owner === 'enemy' && t.r < 0 && t.fixedMine && this.enemyConnectedKeys.has(t.key)
       );
       if (starterMine) {
         this.executeFlip(starterMine, 'enemy');
@@ -153,12 +187,14 @@ export class BattleEngine {
       }
     }
     if (this.stage.id >= 6) {
+      this.ensureConnectedSets();
       const starterBarracks = [...this.tiles.values()].find(
         (t) =>
           !t.revealed &&
+          t.owner === 'enemy' &&
           t.r <= -6 &&
           t.intent === 'barracks' &&
-          isAdjacentToOwner(t, this.tiles, 'enemy')
+          this.enemyConnectedKeys.has(t.key)
       );
       if (starterBarracks) {
         this.executeFlip(starterBarracks, 'enemy');
@@ -174,16 +210,36 @@ export class BattleEngine {
   public canPlayerFlip(tileKey: string): boolean {
     if (this.outcome !== 'ongoing') return false;
     const tile = this.tiles.get(tileKey);
-    if (!tile || tile.revealed) return false;
+    if (!tile || tile.revealed || tile.owner !== 'player') return false;
     if (this.tutorial.active && this.tutorial.targetTileKey && tileKey !== this.tutorial.targetTileKey) {
       return false;
     }
     if (this.playerGold < tile.cost) return false;
-    return isAdjacentToOwner(tile, this.tiles, 'player');
+    return this.isPlayerTileConnected(tileKey);
   }
 
   public flipTileByPlayer(tileKey: string): boolean {
-    if (!this.canPlayerFlip(tileKey)) return false;
+    if (!this.canPlayerFlip(tileKey)) {
+      if (this.outcome === 'ongoing') {
+        const tile = this.tiles.get(tileKey);
+        const matchesTutorial =
+          !this.tutorial.active ||
+          !this.tutorial.targetTileKey ||
+          tileKey === this.tutorial.targetTileKey;
+        if (
+          tile &&
+          !tile.revealed &&
+          tile.owner === 'player' &&
+          matchesTutorial &&
+          this.playerGold < tile.cost &&
+          this.isPlayerTileConnected(tileKey)
+        ) {
+          this.events.onHaptic?.('error');
+          this.events.onSfx?.('hit');
+        }
+      }
+      return false;
+    }
     const tile = this.tiles.get(tileKey)!;
     this.playerGold -= tile.cost;
     this.tilesFlipped++;
@@ -207,10 +263,8 @@ export class BattleEngine {
   }
 
   private executeFlip(tile: HexTile, owner: 'player' | 'enemy'): void {
-    tile.revealed = true;
     tile.owner = owner;
     tile.flipAnim = 0;
-    this.boardVersion++;
 
     const deck = owner === 'player' ? this.playerDeck : this.stage.enemyDeck;
     const res = resolveTileFlip(tile, {
@@ -224,20 +278,94 @@ export class BattleEngine {
     });
 
     tile.building = res.building;
+    if (res.building) {
+      tile.revealed = true;
+    } else {
+      // Cleared Mystery tile immediately converts into an unsealed 50g Barracks site so connected territory can build infinitely
+      tile.revealed = false;
+      tile.intent = 'barracks';
+      tile.cost = 50;
+    }
+    this.boardVersion++;
+
     if (owner === 'player') {
-      if (tile.intent === 'mystery') {
+      if (res.outcome === 'empty' || res.outcome === 'cache') {
         this.consecutiveEmptyMystery = res.outcome === 'empty' ? this.consecutiveEmptyMystery + 1 : 0;
       }
       if (res.outcome === 'mine') this.minesBuilt++;
       this.playerGold += res.goldRefund;
       this.events.onSfx?.(res.outcome === 'mine' || res.outcome === 'cache' ? 'coin' : 'flip');
-      this.events.onHaptic?.('medium');
+      const flipHaptic: HapticStrength =
+        res.outcome === 'cache'
+          ? 'success'
+          : res.outcome === 'empty'
+            ? 'light'
+            : tile.cost >= 250 || res.outcome === 'tower'
+              ? 'heavy'
+              : 'medium';
+      this.events.onHaptic?.(flipHaptic);
       this.spawnFlipPop(tile, res.outcome, res.fallbackBoosted);
     } else {
       this.aiGold += res.goldRefund;
     }
 
     appendBurstParticles(this.particles, tile.x, tile.y, owner === 'player' ? '#69C974' : '#F97316', 10, 'spark', this.rng);
+  }
+
+  private triggerKeepGarrison(owner: 'player' | 'enemy', waves: 1 | 2): void {
+    const keepTile = this.tiles.get(owner === 'player' ? this.playerKeepKey : this.enemyKeepKey);
+    if (!keepTile) return;
+
+    const deck = owner === 'player' ? this.playerDeck : this.stage.enemyDeck;
+    const sorted = [...deck].sort(
+      (a, b) => GARRISON_RARITY_PRIORITY[UNITS[b].rarity] - GARRISON_RARITY_PRIORITY[UNITS[a].rarity]
+    );
+    const chosenUnit = sorted[0] ?? 'trench_warden';
+    const level = owner === 'player' ? (this.unitLevels[chosenUnit] ?? 1) : this.enemyUnitLevel;
+    const rank = owner === 'player' ? (this.unitRanks[chosenUnit] ?? 0) : 0;
+
+    for (let w = 0; w < waves; w++) {
+      const spawned = createSquadEntities({
+        tile: keepTile,
+        owner,
+        unitId: chosenUnit,
+        unitLevel: level,
+        unitRank: rank,
+        barracksTier: 100,
+        enemyStatMult: this.enemyStatMult,
+        nextId: () => `u_${this.idCounter++}`,
+        rng: this.rng,
+      });
+      for (const u of spawned) {
+        u.x += w === 0 ? -0.35 : 0.35;
+        u.y += owner === 'player' ? -0.45 : 0.45;
+      }
+      this.units.push(...spawned);
+    }
+
+    if (owner === 'player') {
+      const bonusGold = waves === 2 ? 85 : 55;
+      this.playerGold += bonusGold;
+      this.addFloat(keepTile.x, keepTile.y - 0.85, `GARRISON +${bonusGold}g!`, '#86EFAC', 1.25);
+      this.lastBanner = 'garrison_player';
+      this.bannerTimer = 2.8;
+    } else {
+      this.aiGold += 45;
+      this.addFloat(keepTile.x, keepTile.y + 0.85, 'ENEMY GARRISON!', '#FCA5A5', 1.2);
+      this.lastBanner = 'garrison_enemy';
+      this.bannerTimer = 2.6;
+    }
+
+    appendBurstParticles(
+      this.particles,
+      keepTile.x,
+      keepTile.y,
+      owner === 'player' ? '#4ADE80' : '#F97316',
+      16,
+      'spark',
+      this.rng
+    );
+    this.events.onSfx?.('spawn');
   }
 
   private spawnFlipPop(tile: HexTile, outcome: string, fallbackBoosted?: boolean): void {
@@ -287,11 +415,19 @@ export class BattleEngine {
       this.lastBanner = 'overclock';
       this.bannerTimer = 3.2;
       this.events.onSfx?.('coin');
+      this.events.onHaptic?.('warning');
     }
 
+    // Anti-snowball Underdog Economy Catch-Up: losing territory side gets up to +40% (player) / +25% (enemy) passive income boost
+    const counts = countTerritories(this.tiles);
+    const playerDeficit = Math.max(0, counts.enemy - counts.player);
+    const enemyDeficit = Math.max(0, counts.player - counts.enemy);
+    const playerCatchup = 1 + Math.min(0.4, (playerDeficit / 14) * 0.4);
+    const enemyCatchup = 1 + Math.min(0.25, (enemyDeficit / 14) * 0.25);
+
     const mult = isOverclock ? 1.5 : 1.0;
-    this.playerGold += this.playerPassiveIncome * mult * dt;
-    this.aiGold += this.stage.aiGoldPerSec * mult * dt;
+    this.playerGold += this.playerPassiveIncome * mult * playerCatchup * dt;
+    this.aiGold += this.stage.aiGoldPerSec * mult * enemyCatchup * dt;
 
     this.updateAi(dt, isOverclock);
     this.refreshBuildingLists();
@@ -337,23 +473,80 @@ export class BattleEngine {
         appendBurstParticles(this.particles, x, y, color, count, kind, this.rng),
       onSfx: (kind) => this.events.onSfx?.(kind),
       onHaptic: (strength) => this.events.onHaptic?.(strength),
+      onTilePainted: () => {
+        this.boardVersion++;
+      },
       onKeepDamaged: (owner, dmg) => {
         if (dmg <= 0) return;
         if (owner === 'player') {
           this.playerKeepEverDamaged = true;
           this.playerKeepDamageTaken += dmg;
+          const pKeep = this.tiles.get(this.playerKeepKey)?.building;
+          if (pKeep && pKeep.maxHp > 0 && pKeep.hp > 0) {
+            const hpRatio = pKeep.hp / pKeep.maxHp;
+            if (hpRatio <= 0.25 && !this.keepWarn25Triggered) {
+              this.keepWarn25Triggered = true;
+              this.lastKeepHitHapticSec = this.elapsedSec;
+              this.events.onHaptic?.('warning');
+              if (!this.playerGarrison25Triggered) {
+                this.playerGarrison25Triggered = true;
+                this.triggerKeepGarrison('player', 2);
+              }
+            } else if (hpRatio <= 0.5 && !this.keepWarn50Triggered) {
+              this.keepWarn50Triggered = true;
+              this.lastKeepHitHapticSec = this.elapsedSec;
+              this.events.onHaptic?.('warning');
+              if (!this.playerGarrison50Triggered) {
+                this.playerGarrison50Triggered = true;
+                this.triggerKeepGarrison('player', 1);
+              }
+            } else if (this.elapsedSec - this.lastKeepHitHapticSec >= 0.6) {
+              this.lastKeepHitHapticSec = this.elapsedSec;
+              this.events.onHaptic?.('light');
+            }
+          }
         } else {
           this.enemyKeepEverDamaged = true;
           this.enemyKeepDamageTaken += dmg;
+          const eKeep = this.tiles.get(this.enemyKeepKey)?.building;
+          if (eKeep && eKeep.maxHp > 0 && eKeep.hp > 0) {
+            const hpRatio = eKeep.hp / eKeep.maxHp;
+            if (hpRatio <= 0.25 && this.stage.id >= 3 && !this.enemyGarrison25Triggered) {
+              this.enemyGarrison25Triggered = true;
+              this.triggerKeepGarrison('enemy', 1);
+            } else if (hpRatio <= 0.5 && this.stage.id >= 2 && !this.enemyGarrison50Triggered) {
+              this.enemyGarrison50Triggered = true;
+              this.triggerKeepGarrison('enemy', 1);
+            }
+          }
+        }
+      },
+      onEliteSpawn: (rarity) => {
+        const cooldownSec = rarity === 'legendary' ? 3.5 : 6.0;
+        if (this.elapsedSec - this.lastEliteCalloutSec >= cooldownSec) {
+          this.lastEliteCalloutSec = this.elapsedSec;
+          this.lastBanner = rarity === 'legendary' ? 'legendary_deploy' : 'elite_deploy';
+          this.bannerTimer = 2.4;
+          this.shakeIntensity = Math.max(this.shakeIntensity, rarity === 'legendary' ? 4.5 : 2.4);
+          this.events.onSfx?.('epic_reveal');
+          this.events.onHaptic?.(rarity === 'legendary' ? 'heavy' : 'medium');
+        } else {
+          this.events.onSfx?.('spawn');
         }
       },
       onBuildingDestroyed: (wasKeep, owner) => {
-        if (owner === 'enemy') this.buildingsDestroyed++;
+        if (owner === 'enemy') {
+          this.buildingsDestroyed++;
+          if (!wasKeep && this.buildingsDestroyed >= 2 && this.buildingsDestroyed % 2 === 0) {
+            this.lastBanner = 'breach_streak';
+            this.bannerTimer = 2.4;
+          }
+        }
         this.boardVersion++;
         this.shakeIntensity = wasKeep ? 9 : 4;
         this.hitstopTimer = wasKeep ? 0.08 : 0.035;
         this.events.onSfx?.('boom');
-        this.events.onHaptic?.('heavy');
+        this.events.onHaptic?.(wasKeep ? 'heavy' : owner === 'enemy' ? 'medium' : 'warning');
       },
     };
   }
@@ -402,6 +595,7 @@ export class BattleEngine {
       aiGold: this.aiGold,
       elapsedSec: this.elapsedSec,
       stageId: this.stage.id,
+      enemyKeepKey: this.enemyKeepKey,
       enemyKeepTile: this.tiles.get(this.enemyKeepKey) ?? null,
     });
     if (target) {
@@ -430,7 +624,13 @@ export class BattleEngine {
       this.outcome = next;
       const won = next === 'victory_checkmate' || next === 'victory_territory';
       this.events.onSfx?.(won ? 'victory' : 'defeat');
-      this.events.onHaptic?.(won ? 'success' : 'error');
+      const endHaptic: HapticStrength =
+        next === 'victory_checkmate' || (won && !this.playerKeepEverDamaged)
+          ? 'celebration'
+          : won
+            ? 'success'
+            : 'error';
+      this.events.onHaptic?.(endHaptic);
     }
   }
 

@@ -54,6 +54,50 @@ export function isAdjacentToOwner(
   return false;
 }
 
+/**
+ * BFS flood-fill from an owner's Keep across contiguous tiles of the same owner color.
+ * Any unsealed (or destroyed/empty) tile inside this connected component can be built
+ * or infinitely rebuilt by that owner ("只要跟主体连起来就能无限重复建房").
+ */
+export function getConnectedOwnerKeys(
+  keepKey: string,
+  tiles: Map<string, HexTile>,
+  owner: 'player' | 'enemy'
+): Set<string> {
+  const visited = new Set<string>();
+  const root = tiles.get(keepKey);
+  if (!root || root.owner !== owner) return visited;
+
+  visited.add(keepKey);
+  const queue: HexTile[] = [root];
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    for (let i = 0; i < 6; i++) {
+      const dir = HEX_DIRS[i];
+      const nbKey = `${cur.q + dir[0]},${cur.r + dir[1]}`;
+      if (visited.has(nbKey)) continue;
+      const nb = tiles.get(nbKey);
+      if (nb && nb.owner === owner) {
+        visited.add(nbKey);
+        queue.push(nb);
+      }
+    }
+  }
+  return visited;
+}
+
+export function isConnectedToKeep(
+  tileKey: string,
+  keepKey: string,
+  tiles: Map<string, HexTile>,
+  owner: 'player' | 'enemy'
+): boolean {
+  const tile = tiles.get(tileKey);
+  if (!tile || tile.owner !== owner) return false;
+  return getConnectedOwnerKeys(keepKey, tiles, owner).has(tileKey);
+}
+
 interface RowSpec {
   r: number;
   cols: number[]; // offset column index (col = q + floor(r/2))
@@ -316,9 +360,9 @@ export function buildIslandMap(
   const tiles = new Map<string, HexTile>();
   const rows = getTopologyRows(topology);
   const keepStats = getKeepStats(playerKeepLevel);
-  const stageBaseKeepHp = 1150 + stageId * 120;
+  const stageBaseKeepHp = 1950 + stageId * 185;
   const enemyKeepHp = Math.round(
-    Math.max(keepStats.maxHp * 0.95, stageBaseKeepHp) * Math.max(0.85, enemyStatMult)
+    Math.max(keepStats.maxHp * 0.92, stageBaseKeepHp) * Math.max(0.84, enemyStatMult)
   );
   const starterMine = getStarterMineSpec(stageId);
 
@@ -336,15 +380,15 @@ export function buildIslandMap(
       const { x, y } = axialToWorld(q, r);
       const spec = assignCostAndIntent(r, col, topology, stageId);
 
-      let owner: 'player' | 'enemy' | 'neutral' = 'neutral';
+      // Strict Red/Green 50/50 half-board ownership (zero neutral grey tiles)
+      const owner: 'player' | 'enemy' =
+        r > 0 ? 'player' : r < 0 ? 'enemy' : col >= 0 ? 'player' : 'enemy';
       let revealed = false;
 
-      // Symmetric 5-tile starting terrace around each Keep
+      // Symmetric 5-tile open staging terrace around each Keep
       if (r === 8 || (r === 7 && (col === -1 || col === 0))) {
-        owner = 'player';
         revealed = true;
       } else if (r === -8 || (r === -7 && (col === -1 || col === 0))) {
-        owner = 'enemy';
         revealed = true;
       }
 

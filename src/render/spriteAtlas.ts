@@ -42,7 +42,7 @@ const CIRCLE_RARITY_RING: Record<Rarity, string> = {
 };
 
 function createCirclePortraitCanvas(src: HTMLCanvasElement, rarity: Rarity): HTMLCanvasElement {
-  const size = 64;
+  const size = 96;
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
@@ -50,7 +50,7 @@ function createCirclePortraitCanvas(src: HTMLCanvasElement, rarity: Rarity): HTM
   if (!ctx) return c;
 
   const half = size / 2;
-  const r = half - 3;
+  const r = half - 4.5;
 
   // Dark ink backing rim
   ctx.fillStyle = '#070A0D';
@@ -68,7 +68,7 @@ function createCirclePortraitCanvas(src: HTMLCanvasElement, rarity: Rarity): HTM
 
   // Metallic rarity bezel baked ONCE
   ctx.strokeStyle = CIRCLE_RARITY_RING[rarity];
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 4.2;
   ctx.beginPath();
   ctx.arc(half, half, r, 0, Math.PI * 2);
   ctx.stroke();

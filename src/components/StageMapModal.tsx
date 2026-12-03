@@ -2,6 +2,7 @@ import { Check, Lock, X } from 'lucide-react';
 import { formatStageCode, STAGES } from '../data/stages';
 import type { GameCopy } from '../i18n/en';
 import { audioEngine } from '../platform/audio';
+import { hapticsEngine } from '../platform/haptics';
 import type { SaveData } from '../types/game';
 import { CrystalIcon } from './ComicIcons';
 
@@ -51,6 +52,7 @@ export function StageMapModal({ save, copy, onSelectStage, onClose }: StageMapMo
                         disabled={!unlocked}
                         onClick={() => {
                           audioEngine.play('click');
+                          hapticsEngine.trigger('selection');
                           onSelectStage(s.id);
                           onClose();
                         }}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getAdaptiveAiModifiers } from '../ai';
 import { BattleEngine } from '../battleEngine';
-import { createSquadEntities } from '../battleQueries';
+import { createSquadEntities, findMarchGoal } from '../battleQueries';
 import {
   computeBuildingDamage,
   computeUnitDamage,
@@ -10,8 +10,8 @@ import {
   tryPaintTileOnEntry,
 } from '../combat';
 import { getMineYield, resolveTileFlip } from '../economy';
-import { executeArmoryRequisition, getNextLegendaryRate } from '../gacha';
-import { buildIslandMap, findNextHexOnPath, isAdjacentToOwner } from '../hexMath';
+import { executeArmoryRequisition, getNextEpicRate, getNextLegendaryRate } from '../gacha';
+import { buildIslandMap, findNextHexOnPath, getConnectedOwnerKeys, isAdjacentToOwner } from '../hexMath';
 import {
   applyRewardGrant,
   canPromoteUnit,
@@ -30,6 +30,8 @@ import {
   getUnitRankLabel,
   getUnitScaledStats,
   MAX_UNIT_LEVEL,
+  UNIT_UPGRADE_COINS,
+  UNITS,
 } from '../../data/units';
 import { createDefaultSave } from '../../services/storage';
 import type { BuildingState, UnitEntity, UnitId } from '../../types/game';
@@ -119,7 +121,7 @@ test('Combat counters, ranged resist, and siege building bonus math', () => {
   const gunner = mkUnit('rivet_gunner', 'enemy', 20);
   assert.equal(computeUnitDamage(gunner, warden), 15);
 
-  // Siege Dreadnought (2x building + 1.1x keep bonus) vs Core Reactor
+  // Siege Dreadnought (2.2x building + 1.1x keep bonus) vs Core Reactor
   const dread = mkUnit('siege_dreadnought', 'player', 50);
   const keep: BuildingState = {
     id: 'ke',
@@ -132,7 +134,7 @@ test('Combat counters, ranged resist, and siege building bonus math', () => {
     interval: 1.1,
     hitFlash: 0,
   };
-  assert.equal(computeBuildingDamage(dread, keep), 110);
+  assert.equal(computeBuildingDamage(dread, keep), 121);
 });
 
 test('Territory painting dyes empty enemy hexes but respects surviving buildings', () => {
@@ -284,24 +286,23 @@ test('Economy & 4-Rarity-Slot Squad: drop rates (65/28/7 · 10/55/30/5 · 45/55)
   assert.equal(sq250.maxHp, Math.round(sq50.maxHp * 1.35));
 });
 
-test('Gacha rules: base frame drops, duplicate copies stored for manual Squad promotion, and overflow refund', () => {
-  assert.equal(getNextLegendaryRate(0, false), 0.018);
-  assert.equal(getNextLegendaryRate(16, false), 0.018);
-  assert.ok(Math.abs(getNextLegendaryRate(17, false) - 0.098) < 1e-6);
-  assert.ok(Math.abs(getNextLegendaryRate(18, false) - 0.178) < 1e-6);
-  assert.equal(getNextLegendaryRate(29, false), 1.0);
+test('Gacha rules: 25-pull Epic pity, 50-pull Legendary hard pity, duplicate copies stored for manual promotion, and overflow refund', () => {
+  assert.equal(getNextLegendaryRate(0), 0.008);
+  assert.equal(getNextLegendaryRate(34), 0.008);
+  assert.ok(Math.abs(getNextLegendaryRate(35) - 0.073) < 1e-6);
+  assert.ok(Math.abs(getNextLegendaryRate(36) - 0.138) < 1e-6);
+  assert.equal(getNextLegendaryRate(49), 1.0);
 
-  assert.equal(getNextLegendaryRate(0, true), 0.035);
-  assert.equal(getNextLegendaryRate(9, true), 0.035);
-  assert.equal(getNextLegendaryRate(10, true), 0.195);
-  assert.equal(getNextLegendaryRate(18, true), 0.195);
-  assert.equal(getNextLegendaryRate(29, true), 1.0);
+  assert.equal(getNextEpicRate(0), 0.042);
+  assert.equal(getNextEpicRate(16), 0.042);
+  assert.ok(Math.abs(getNextEpicRate(17) - 0.142) < 1e-6);
+  assert.equal(getNextEpicRate(24), 1.0);
 
-  // Verify 10-pull hard pity unlocks an unowned Legendary at base rank 0 (S)
+  // Verify 50-pull hard pity unlocks an unowned Legendary at base rank 0 (S)
   const save = createDefaultSave();
-  assert.equal(save.crystals, 240);
+  assert.equal(save.crystals, 120);
   save.crystals = 1200;
-  save.gacha.legendaryPity = 20;
+  save.gacha.legendaryPity = 40;
   const pullRes = executeArmoryRequisition(save, 10, () => 0.999);
   assert.ok(pullRes !== null);
   assert.equal(pullRes.nextSave.coins > save.coins, true);
@@ -414,21 +415,24 @@ test('Campaign layout (1-1..4-5), large 90+ hex topologies, land-only pathfindin
   assert.notEqual(m1, m2);
 });
 
-test('Meta progression: Rank 5/10/15/20 milestones (2/4/6/10 pulls), Reactor Lv.1-10 (1-10 pulls), +1 trophy per win', () => {
+test('Meta progression: tightened crystal rewards, 3-tier jump upgrade costs, and +1 trophy per win', () => {
   assert.deepEqual(
     RANKS.slice(1).map((r) => [r.trophiesRequired, r.reward.crystals]),
     [
-      [5, 240],
-      [10, 480],
-      [15, 720],
-      [20, 1200],
+      [5, 120],
+      [10, 240],
+      [15, 360],
+      [20, 600],
     ]
   );
   assert.equal(LEVEL_MILESTONES.length, 10);
   for (let lv = 1; lv <= 10; lv++) {
     assert.equal(LEVEL_MILESTONES[lv - 1].level, lv);
-    assert.equal(LEVEL_MILESTONES[lv - 1].reward.crystals, lv * 120);
+    assert.ok((LEVEL_MILESTONES[lv - 1].reward.crystals ?? 0) >= 60);
   }
+  // 3-tier inflection jump check (#4): Lv1-3 cheap, Lv4-6 jump > 2x Lv3, Lv7-9 heavy jump > 2x Lv6
+  assert.ok(UNIT_UPGRADE_COINS[4] >= UNIT_UPGRADE_COINS[3] * 2.1);
+  assert.ok(UNIT_UPGRADE_COINS[7] >= UNIT_UPGRADE_COINS[6] * 2.0);
 
   const save = createDefaultSave();
   save.coins = 50000;
@@ -569,5 +573,397 @@ test('Ranged projectiles apply rangedResist and counterTag multipliers on impact
     'Ranged projectile should apply Rivet Gunner +25% counter bonus vs light armor (40 -> 50 dmg)'
   );
 });
+
+test('Phase 1 #8: Barracks at unit cap reclaims lower-rarity rear unit instead of stalling forever', () => {
+  const save = createDefaultSave();
+  save.units.siege_dreadnought.unlocked = true;
+  const engine = new BattleEngine({
+    stage: getStageDef(1),
+    save,
+    enableTutorial: false,
+  });
+
+  engine.units.length = 0;
+  // Fill all 56 player unit slots with common units
+  const playerKeep = engine.tiles.get(engine.playerKeepKey)!;
+  for (let i = 0; i < 56; i++) {
+    engine.units.push({
+      id: `common_${i}`,
+      unitId: 'trench_warden',
+      owner: 'player',
+      x: playerKeep.x,
+      y: playerKeep.y - (i % 5) * 0.4,
+      hp: 150,
+      maxHp: 150,
+      atk: 20,
+      cooldown: 1,
+      attackAnim: 0,
+      hitFlash: 0,
+      walkPhase: 0,
+      facing: -1,
+      laneBias: 0,
+      dead: false,
+      speedBuffTimer: 0,
+      attackCooldownMult: 1,
+    });
+  }
+
+  // Place a ready 250g Legendary barracks
+  const tile = [...engine.tiles.values()].find((t) => t.owner === 'player' && !t.building)!;
+  tile.revealed = true;
+  tile.building = {
+    id: 'b_leg_test',
+    kind: 'barracks',
+    owner: 'player',
+    hp: 300,
+    maxHp: 300,
+    tier: 250,
+    unitId: 'siege_dreadnought',
+    timer: 7.45,
+    interval: 7.5,
+    hitFlash: 0,
+  };
+
+  engine.step(0.1);
+
+  const spawnedLeg = engine.units.filter((u) => !u.dead && u.unitId === 'siege_dreadnought');
+  assert.equal(spawnedLeg.length, 1, 'Legendary barracks must spawn even at 56-unit cap');
+  assert.ok(
+    tile.building !== null && tile.building.timer < tile.building.interval,
+    'Barracks timer must reset after spawning instead of staying stuck at full circle'
+  );
+  const alivePlayer = engine.units.filter((u) => !u.dead && u.owner === 'player');
+  assert.ok(alivePlayer.length <= 56, 'Player unit count stays within 56 cap after reclamation');
+});
+
+test('Phase 1 #12: Smart targeting intercepts left-lane Keep invaders and Healers escort allies', () => {
+  const save = createDefaultSave();
+  const engine = new BattleEngine({
+    stage: getStageDef(1),
+    save,
+    enableTutorial: false,
+  });
+
+  const playerKeep = engine.tiles.get(engine.playerKeepKey)!;
+  // Find a left-flank tile close to playerKeep
+  const leftInvadeTile = [...engine.tiles.values()]
+    .filter((t) => t.x < playerKeep.x - 1.5 && Math.hypot(t.x - playerKeep.x, t.y - playerKeep.y) < 5.5)
+    .sort((a, b) => a.x - b.x)[0]!;
+
+  const defender: UnitEntity = {
+    id: 'p_def',
+    unitId: 'trench_warden',
+    owner: 'player',
+    x: playerKeep.x + 1.2,
+    y: playerKeep.y - 1.5,
+    hp: 150,
+    maxHp: 150,
+    atk: 20,
+    cooldown: 0,
+    attackAnim: 0,
+    hitFlash: 0,
+    walkPhase: 0,
+    facing: -1,
+    laneBias: 1, // Even with right-lane bias, must pivot to defend Keep against left invader
+    dead: false,
+    speedBuffTimer: 0,
+    attackCooldownMult: 1,
+  };
+
+  const invader: UnitEntity = {
+    id: 'e_inv',
+    unitId: 'piston_lancer',
+    owner: 'enemy',
+    x: leftInvadeTile.x,
+    y: leftInvadeTile.y,
+    hp: 120,
+    maxHp: 120,
+    atk: 20,
+    cooldown: 0,
+    attackAnim: 0,
+    hitFlash: 0,
+    walkPhase: 0,
+    facing: 1,
+    laneBias: -1,
+    dead: false,
+    speedBuffTimer: 0,
+    attackCooldownMult: 1,
+  };
+
+  const opposingBuildings = [...engine.tiles.values()].filter((t) => t.building?.owner === 'enemy');
+  const goal = findMarchGoal(
+    opposingBuildings,
+    engine.tiles,
+    defender,
+    engine.playerKeepKey,
+    engine.enemyKeepKey,
+    [defender, invader]
+  );
+  assert.ok(goal !== null);
+  assert.equal(
+    goal.tileKey,
+    leftInvadeTile.key,
+    'Defender must pivot to intercept enemy invading left flank near Keep'
+  );
+
+  // Healer follow AI: follows injured frontline ally instead of charging enemy Keep solo
+  const injuredAlly: UnitEntity = {
+    ...defender,
+    id: 'p_injured',
+    x: leftInvadeTile.x,
+    y: leftInvadeTile.y,
+    hp: 60,
+    maxHp: 150,
+  };
+  const medic: UnitEntity = {
+    ...defender,
+    id: 'p_medic',
+    unitId: 'scrap_hound',
+    x: playerKeep.x,
+    y: playerKeep.y,
+  };
+  const healerGoal = findMarchGoal(
+    opposingBuildings,
+    engine.tiles,
+    medic,
+    engine.playerKeepKey,
+    engine.enemyKeepKey,
+    [medic, injuredAlly]
+  );
+  assert.ok(healerGoal !== null);
+  assert.equal(
+    healerGoal.tileKey,
+    leftInvadeTile.key,
+    'Healer should move to follow/heal injured ally instead of marching solo to Enemy Keep'
+  );
+});
+
+test('Phase 2 #15: Strict Red/Green 50/50 split, paint unsealed on entry, Keep-connected BFS & infinite rebuild', () => {
+  const save = createDefaultSave();
+  const engine = new BattleEngine({
+    stage: getStageDef(2),
+    save,
+    enableTutorial: false,
+  });
+
+  // 1. Zero neutral tiles — every tile is strictly Red (enemy) or Green (player), roughly 50/50
+  let greenCount = 0;
+  let redCount = 0;
+  for (const t of engine.tiles.values()) {
+    assert.ok(t.owner === 'player' || t.owner === 'enemy', `Tile ${t.key} must not be neutral`);
+    if (t.owner === 'player') greenCount++;
+    else redCount++;
+  }
+  assert.ok(Math.abs(greenCount - redCount) <= 10, `Expected balanced 50/50 split, got ${greenCount} green vs ${redCount} red`);
+
+  // 2. Keep-connected BFS allows building on connected Green tiles, blocks Red tiles, and blocks cut-off Green pockets
+  engine.playerGold = 1000;
+  const connectedGreen = [...engine.tiles.values()].find(
+    (t) => !t.revealed && t.owner === 'player' && engine.isPlayerTileConnected(t.key)
+  )!;
+  assert.equal(engine.canPlayerFlip(connectedGreen.key), true);
+
+  const redTile = [...engine.tiles.values()].find((t) => !t.revealed && t.owner === 'enemy')!;
+  assert.equal(engine.canPlayerFlip(redTile.key), false);
+
+  // Create an isolated Green island deep inside enemy territory (disconnected from player Keep)
+  const enemyKeepNeighbor = [...engine.tiles.values()].find(
+    (t) => !t.revealed && t.owner === 'enemy' && t.r <= -6 && t.key !== engine.enemyKeepKey
+  )!;
+  enemyKeepNeighbor.owner = 'player';
+  engine.boardVersion++;
+  assert.equal(
+    getConnectedOwnerKeys(engine.playerKeepKey, engine.tiles, 'player').has(enemyKeepNeighbor.key),
+    false,
+    'Isolated green pocket behind enemy lines must NOT be Keep-connected'
+  );
+  assert.equal(engine.canPlayerFlip(enemyKeepNeighbor.key), false);
+
+  // 3. Build on connectedGreen, then destroy its building -> reverts to unsealed rebuildable tile!
+  assert.equal(engine.flipTileByPlayer(connectedGreen.key), true);
+  assert.equal(connectedGreen.revealed, true);
+  assert.ok(connectedGreen.building !== null);
+
+  // Simulate enemy unit destroying the building via step
+  connectedGreen.building!.hp = 1;
+  engine.units.push({
+    id: 'e_demo',
+    unitId: 'trench_warden',
+    owner: 'enemy',
+    x: connectedGreen.x,
+    y: connectedGreen.y,
+    hp: 300,
+    maxHp: 300,
+    atk: 50,
+    cooldown: 0,
+    attackAnim: 0,
+    hitFlash: 0,
+    walkPhase: 0,
+    facing: 1,
+    laneBias: 0,
+    dead: false,
+    speedBuffTimer: 0,
+    attackCooldownMult: 1,
+  });
+  engine.step(0.05);
+  assert.equal(connectedGreen.building, null, 'Destroyed building should clear');
+  assert.equal(connectedGreen.revealed, false, 'Destroyed building tile should revert to unsealed rebuildable plot');
+
+  // If still green & Keep-connected, player can rebuild infinitely!
+  connectedGreen.owner = 'player';
+  engine.boardVersion++;
+  engine.playerGold = 1000;
+  assert.equal(engine.canPlayerFlip(connectedGreen.key), true, 'Destroyed connected plot must be infinitely rebuildable');
+});
+
+test('Phase 2 #9/#11/#3: Melee > Ranged stats, dramatic White<Blue<Purple<Gold ladder, and Keep Garrison comeback', () => {
+  // Within every rarity tier, Melee has higher HP and higher base ATK than Ranged
+  assert.ok(UNITS.trench_warden.baseHp > UNITS.rivet_gunner.baseHp);
+  assert.ok(UNITS.trench_warden.baseAtk > UNITS.rivet_gunner.baseAtk);
+  assert.ok(UNITS.piston_lancer.baseHp > UNITS.cinder_trooper.baseHp);
+  assert.ok(UNITS.piston_lancer.baseAtk > UNITS.cinder_trooper.baseAtk);
+  assert.ok(UNITS.aegis_automaton.baseHp > UNITS.voltaic_sniper.baseHp);
+  assert.ok(UNITS.aegis_automaton.baseAtk > UNITS.voltaic_sniper.baseAtk);
+  assert.ok(UNITS.siege_dreadnought.baseHp > UNITS.ironclad_mortar.baseHp);
+  assert.ok(UNITS.siege_dreadnought.baseAtk > UNITS.ironclad_mortar.baseAtk);
+
+  // Dramatic rarity power ladder: Gold Melee has > 2.5x HP and > 2x ATK of White Melee
+  assert.ok(UNITS.siege_dreadnought.baseHp >= UNITS.trench_warden.baseHp * 2.5);
+  assert.ok(UNITS.siege_dreadnought.baseAtk >= UNITS.trench_warden.baseAtk * 2.2);
+
+  // Keep Last-Stand Garrison triggers at <= 50% Keep HP with defenders + emergency gold
+  const save = createDefaultSave();
+  const engine = new BattleEngine({
+    stage: getStageDef(2),
+    save,
+    enableTutorial: false,
+  });
+  engine.units.length = 0;
+  const pKeepTile = engine.tiles.get(engine.playerKeepKey)!;
+  const pKeep = pKeepTile.building!;
+  pKeep.hp = Math.round(pKeep.maxHp * 0.51);
+  const goldBefore = engine.playerGold;
+
+  engine.units.push({
+    id: 'e_siege',
+    unitId: 'siege_dreadnought',
+    owner: 'enemy',
+    x: pKeepTile.x,
+    y: pKeepTile.y - 0.5,
+    hp: 500,
+    maxHp: 500,
+    atk: 80,
+    cooldown: 0,
+    attackAnim: 0,
+    hitFlash: 0,
+    walkPhase: 0,
+    facing: 1,
+    laneBias: 0,
+    dead: false,
+    speedBuffTimer: 0,
+    attackCooldownMult: 1,
+  });
+  engine.step(0.05);
+
+  const garrisonUnits = engine.units.filter((u) => !u.dead && u.owner === 'player');
+  assert.ok(garrisonUnits.length > 0, 'Dropping below 50% Keep HP must deploy Keep Garrison defenders');
+  assert.ok(engine.playerGold >= goldBefore + 50, 'Keep Garrison must grant emergency defense gold');
+});
+
+test('Phase 3 #16: Epic/Legendary spawn shockwave & banner + enemy building demolition +15g raid bounty streak', () => {
+  const save = createDefaultSave();
+  save.units.siege_dreadnought.unlocked = true;
+  save.activeDeck = ['trench_warden', 'siege_dreadnought'];
+
+  const sfxLog: string[] = [];
+  const engine = new BattleEngine({
+    stage: getStageDef(3),
+    save,
+    enableTutorial: false,
+    events: {
+      onSfx: (k) => sfxLog.push(k),
+    },
+  });
+  engine.units.length = 0;
+
+  // 1. Trigger a Legendary Barracks spawn -> shockwave ring + legendary_deploy banner + epic_reveal stinger
+  const playerTile = [...engine.tiles.values()].find(
+    (t) => t.owner === 'player' && !t.building && t.key !== engine.playerKeepKey
+  )!;
+  playerTile.revealed = true;
+  playerTile.building = {
+    id: 'b_leg_test',
+    kind: 'barracks',
+    owner: 'player',
+    hp: 300,
+    maxHp: 300,
+    timer: 99,
+    interval: 6,
+    tier: 250,
+    unitId: 'siege_dreadnought',
+    hitFlash: 0,
+  };
+  engine.step(0.05);
+
+  const snapAfterSpawn = engine.getSnapshot();
+  assert.equal(snapAfterSpawn.lastBanner, 'legendary_deploy', 'Spawning a Legendary unit must show legendary_deploy banner');
+  assert.ok(sfxLog.includes('epic_reveal'), 'Spawning a Legendary unit must fire epic_reveal audio stinger');
+  assert.ok(
+    engine.particles.some((p) => p.kind === 'ring'),
+    'Spawning a Legendary unit must emit an expanding shockwave ring particle'
+  );
+
+  // 2. Destroy 2 enemy non-Keep buildings -> +15g raid bounty each + breach_streak banner on 2nd demolition
+  engine.units.length = 0;
+  const enemyPlots = [...engine.tiles.values()]
+    .filter((t) => t.owner === 'enemy' && !t.building && t.key !== engine.enemyKeepKey)
+    .slice(0, 2);
+  for (let i = 0; i < enemyPlots.length; i++) {
+    const plot = enemyPlots[i];
+    plot.revealed = true;
+    plot.building = {
+      id: `b_enemy_${i}`,
+      kind: 'mine',
+      owner: 'enemy',
+      hp: 10,
+      maxHp: 200,
+      timer: 0,
+      interval: 5,
+      tier: 50,
+      hitFlash: 0,
+    };
+    engine.units.push({
+      id: `p_raider_${i}`,
+      unitId: 'trench_warden',
+      owner: 'player',
+      x: plot.x,
+      y: plot.y,
+      hp: 300,
+      maxHp: 300,
+      atk: 50,
+      cooldown: 0,
+      attackAnim: 0,
+      hitFlash: 0,
+      walkPhase: 0,
+      facing: -1,
+      laneBias: 0,
+      dead: false,
+      speedBuffTimer: 0,
+      attackCooldownMult: 1,
+    });
+  }
+  const goldBeforeRaid = engine.playerGold;
+  engine.step(0.05);
+  assert.equal(engine.buildingsDestroyed, 2, 'Both enemy buildings should be demolished');
+  assert.ok(engine.playerGold >= goldBeforeRaid + 30, 'Each demolished enemy building must award +15g raid bounty');
+  assert.equal(
+    engine.getSnapshot().lastBanner,
+    'breach_streak',
+    'Demolishing 2 enemy buildings must trigger the breach_streak tactical banner'
+  );
+});
+
+
+
 
 

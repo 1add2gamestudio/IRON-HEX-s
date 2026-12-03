@@ -6,10 +6,11 @@ import { drawArticulatedUnit } from './unitSkeletons';
 export function drawUnit(
   ctx: CanvasRenderingContext2D,
   u: UnitEntity,
-  cam: CameraTransform
+  cam: CameraTransform,
+  time = 0
 ): void {
   const { sx, sy } = worldToScreen(u.x, u.y, cam);
-  drawArticulatedUnit(ctx, u, sx, sy, cam.scale);
+  drawArticulatedUnit(ctx, u, sx, sy, cam.scale, time);
 }
 
 export function drawProjectile(

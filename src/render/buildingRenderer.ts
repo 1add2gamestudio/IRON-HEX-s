@@ -113,8 +113,8 @@ export function drawBuilding(
         drawBarracksUnitMedallion(
           ctx,
           0,
-          -s * 0.82,
-          s * 0.245,
+          -s * 0.9,
+          s * 0.39,
           b.unitId,
           b.timer / Math.max(0.01, b.interval),
           factionColor
@@ -263,28 +263,98 @@ function drawBarracksUnitMedallion(
     return;
   }
 
+  const def = UNITS[unitId];
   const clampedProgress = Math.max(0, Math.min(1, progress));
   const spawnPop = clampedProgress < 0.08 ? 1 + (0.08 - clampedProgress) * 1.6 : 1;
-  const drawR = (r + 1.2) * spawnPop;
+  const drawR = (r + 1.4) * spawnPop;
 
-  // Single pre-baked circular portrait + rarity bezel blit (ZERO ctx.clip()!)
+  // Rarity halo glow behind rare / epic / legendary barracks medallions
+  if (def.rarity !== 'common') {
+    const haloColor =
+      def.rarity === 'legendary'
+        ? 'rgba(250, 204, 21, 0.42)'
+        : def.rarity === 'epic'
+          ? 'rgba(192, 132, 252, 0.38)'
+          : 'rgba(56, 189, 248, 0.3)';
+    ctx.fillStyle = haloColor;
+    ctx.beginPath();
+    ctx.arc(cx, cy, drawR * 1.24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Drop shadow for crisp separation from roof
+  ctx.fillStyle = 'rgba(4, 7, 10, 0.7)';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 2.2, drawR + 1.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Single pre-baked 96px circular portrait + rarity bezel blit (ZERO ctx.clip()!)
   ctx.drawImage(circlePortrait, cx - drawR, cy - drawR, drawR * 2, drawR * 2);
 
   // Outer recessed dark track for spawn timer
-  const trackR = (r + 1.4) * spawnPop;
-  ctx.strokeStyle = 'rgba(10, 15, 19, 0.85)';
-  ctx.lineWidth = 3.0;
+  const trackR = (r + 2.2) * spawnPop;
+  ctx.strokeStyle = 'rgba(8, 12, 16, 0.92)';
+  ctx.lineWidth = 4.2;
   ctx.beginPath();
   ctx.arc(cx, cy, trackR, 0, Math.PI * 2);
   ctx.stroke();
 
   // Live clockwise spawn progress arc in faction color
   ctx.strokeStyle = factionColor;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 3.2;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.arc(cx, cy, trackR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clampedProgress);
   ctx.stroke();
+
+  // Crisp mini unit-class badge at bottom-right (Melee = shield, Ranged = crosshair, Healer = cross)
+  const badgeR = Math.max(5.2, r * 0.34);
+  const bx = cx + drawR * 0.72;
+  const by = cy + drawR * 0.68;
+  ctx.fillStyle =
+    def.unitClass === 'healer'
+      ? '#065F46'
+      : def.unitClass === 'ranged'
+        ? '#0C4A6E'
+        : '#7F1D1D';
+  ctx.strokeStyle = DIESEL_PALETTE.ink;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = '#FEF9C3';
+  ctx.fillStyle = '#FEF9C3';
+  ctx.lineWidth = 1.4;
+  if (def.unitClass === 'healer') {
+    const arm = badgeR * 0.52;
+    ctx.beginPath();
+    ctx.moveTo(bx - arm, by);
+    ctx.lineTo(bx + arm, by);
+    ctx.moveTo(bx, by - arm);
+    ctx.lineTo(bx, by + arm);
+    ctx.stroke();
+  } else if (def.unitClass === 'ranged') {
+    const cr = badgeR * 0.45;
+    ctx.beginPath();
+    ctx.arc(bx, by, cr, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(bx, by, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const sh = badgeR * 0.52;
+    ctx.beginPath();
+    ctx.moveTo(bx, by - sh);
+    ctx.lineTo(bx + sh * 0.85, by - sh * 0.45);
+    ctx.lineTo(bx + sh * 0.65, by + sh * 0.4);
+    ctx.lineTo(bx, by + sh);
+    ctx.lineTo(bx - sh * 0.65, by + sh * 0.4);
+    ctx.lineTo(bx - sh * 0.85, by - sh * 0.45);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function drawProgressBadge(
@@ -333,7 +403,7 @@ function drawArmoredHpBar(
   const isKeep = kind === 'keep';
   const bw = isKeep ? s * 1.48 : s * 0.98;
   const bh = isKeep ? 7.5 : 5;
-  const by = isKeep ? -s * 1.48 : kind === 'barracks' ? -s * 1.24 : -s * 0.98;
+  const by = isKeep ? -s * 1.48 : kind === 'barracks' ? -s * 1.46 : -s * 0.98;
 
   ctx.fillStyle = DIESEL_PALETTE.ink;
   ctx.fillRect(-bw / 2 - 2, by - 2, bw + 4, bh + 4);

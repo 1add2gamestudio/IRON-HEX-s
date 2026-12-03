@@ -21,8 +21,8 @@ export function createDefaultSave(now = Date.now()): SaveData {
   return {
     version: 2,
     locale: DEFAULT_LOCALE,
-    coins: 250,
-    crystals: 240,
+    coins: 180,
+    crystals: 120,
     xp: 0,
     level: 1,
     trophies: 0,
@@ -69,9 +69,10 @@ export function createDefaultSave(now = Date.now()): SaveData {
     dailyShopPurchasedIds: [],
     settings: {
       sfxVolume: 0.65,
-      bgmVolume: 0.35,
+      bgmVolume: 0.4,
       muted: false,
       hapticsEnabled: true,
+      audioTheme: 'foundry',
     },
   };
 }
@@ -117,6 +118,14 @@ export function loadSave(): SaveData {
         : 0;
     const baseCrystals = typeof restParsed.crystals === 'number' ? restParsed.crystals : base.crystals;
     const rawDeck = Array.isArray(restParsed.activeDeck) ? restParsed.activeDeck : base.activeDeck;
+    const mergedSettings = { ...base.settings, ...(restParsed.settings ?? {}) };
+    if (
+      mergedSettings.audioTheme !== 'foundry' &&
+      mergedSettings.audioTheme !== 'jazz' &&
+      mergedSettings.audioTheme !== 'synth'
+    ) {
+      mergedSettings.audioTheme = 'foundry';
+    }
     return {
       ...base,
       ...restParsed,
@@ -125,7 +134,7 @@ export function loadSave(): SaveData {
       unlockedCgs: Array.isArray(restParsed.unlockedCgs) ? restParsed.unlockedCgs : [],
       units: migratedUnits,
       gacha: { ...base.gacha, ...(restParsed.gacha ?? {}) },
-      settings: { ...base.settings, ...(restParsed.settings ?? {}) },
+      settings: mergedSettings,
     };
   } catch {
     return createDefaultSave();

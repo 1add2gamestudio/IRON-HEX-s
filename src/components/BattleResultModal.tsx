@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ShieldAlert, Trophy } from 'lucide-react';
 import { resolveBattleCgTier } from '../core/battleCg';
 import { CG_IMAGES } from '../data/cgGallery';
+import { GACHA_CONFIG } from '../data/shop';
 import { formatStageCode } from '../data/stages';
 import type { GameCopy } from '../i18n/en';
 import { audioEngine } from '../platform/audio';
@@ -23,6 +24,7 @@ interface BattleResultModalProps {
   snap: BattleSnapshot;
   result: BattleSettlement;
   copy: GameCopy;
+  currentCrystals?: number;
   doubled: boolean;
   onDoubleCoins: () => void;
   onExit: (action: 'lobby' | 'next' | 'retry') => void;
@@ -33,6 +35,7 @@ export function BattleResultModal({
   snap,
   result,
   copy,
+  currentCrystals,
   doubled,
   onDoubleCoins,
   onExit,
@@ -167,6 +170,22 @@ export function BattleResultModal({
               +{result.xpEarned} XP
             </span>
           </div>
+
+          {currentCrystals !== undefined && (
+            <div className="pt-1.5 border-t border-white/10 text-[11px] font-bold">
+              {currentCrystals >= GACHA_CONFIG.singleCostCrystals ? (
+                <span className="text-[#FAD02C]">★ {copy.battle.nextPullReady}</span>
+              ) : (
+                <span className="text-cyan-200/90">
+                  {copy.battle.nextPullAwayPrefix}{' '}
+                  <strong className="font-mono text-amber-300">
+                    {GACHA_CONFIG.singleCostCrystals - currentCrystals}
+                  </strong>{' '}
+                  {copy.battle.nextPullAwaySuffix}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Optional Voluntary 2x Coins Ad Button */}

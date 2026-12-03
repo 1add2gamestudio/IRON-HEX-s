@@ -159,6 +159,9 @@ export function PreMatchModal({
               })}
             </div>
 
+            <div className="text-[10px] font-semibold text-emerald-300/95 leading-snug">
+              {copy.preMatch.tapToSwapHint}
+            </div>
             <div className="text-[9.5px] font-mono text-amber-200/90 tabular-nums leading-snug">
               {copy.squad.barracksOddsShort}
             </div>
@@ -174,7 +177,7 @@ export function PreMatchModal({
                     type="button"
                     onClick={() => {
                       audioEngine.play('click');
-                      hapticsEngine.trigger('light');
+                      hapticsEngine.trigger('selection');
                       onToggleUnit(u.id);
                     }}
                     className={`relative px-2 py-2.5 flex flex-col items-center gap-1.5 cursor-pointer transition-transform duration-100 active:translate-y-0.5 ${

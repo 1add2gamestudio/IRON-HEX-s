@@ -63,6 +63,7 @@ export function AchievementsAndMilestonesPanel({
             disabled={!hasReadyAchievements}
             onClick={() => {
               audioEngine.play('coin');
+              hapticsEngine.trigger('success');
               onClaimAllAchievements();
             }}
             className={`px-3 py-1.5 text-[11px] font-black tracking-wide whitespace-nowrap shrink-0 ${
@@ -430,7 +431,7 @@ export function AchievementsAndMilestonesPanel({
           const ready = save.keepLevel >= m.level && !claimed;
           const curLv = Math.min(save.keepLevel, m.level);
           const pct = Math.round((curLv / m.level) * 100);
-          const pulls = Math.round((m.reward.crystals ?? 0) / GACHA_CONFIG.singleCostCrystals);
+          const pulls = Math.floor((m.reward.crystals ?? 0) / GACHA_CONFIG.singleCostCrystals);
 
           return (
             <div key={m.level} className="game-gauge px-3 py-2 flex items-center justify-between gap-2.5">
@@ -458,9 +459,11 @@ export function AchievementsAndMilestonesPanel({
                   {m.reward.crystals ? (
                     <span className="flex items-center gap-0.5 text-cyan-300">
                       <CrystalIcon className="w-3 h-3" />+{m.reward.crystals}
-                      <span className="text-amber-200/90 font-sans font-bold">
-                        ({pulls} {copy.retention.pullsUnit})
-                      </span>
+                      {pulls >= 1 ? (
+                        <span className="text-amber-200/90 font-sans font-bold">
+                          ({pulls} {copy.retention.pullsUnit})
+                        </span>
+                      ) : null}
                     </span>
                   ) : null}
                   {m.reward.coins ? (

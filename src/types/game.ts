@@ -1,5 +1,7 @@
 export type Locale = 'zh' | 'en';
 
+export type AudioTheme = 'foundry' | 'jazz' | 'synth';
+
 export type Faction = 'player' | 'enemy' | 'neutral';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -299,6 +301,7 @@ export interface SaveData {
     bgmVolume: number;
     muted: boolean;
     hapticsEnabled: boolean;
+    audioTheme: AudioTheme;
   };
 }
 

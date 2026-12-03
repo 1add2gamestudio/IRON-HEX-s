@@ -45,8 +45,8 @@ export function tryPaintTileOnEntry(
   unit: UnitEntity,
   tile: HexTile
 ): boolean {
-  if (!tile.revealed) return false;
   if (tile.owner === unit.owner) return false;
+  // Built/revealed tiles with a surviving structure cannot be painted until the structure is destroyed
   if (tile.building && tile.building.hp > 0) return false;
 
   tile.owner = unit.owner;

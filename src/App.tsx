@@ -13,6 +13,7 @@ import {
 import { SimulatedAdOverlay } from './components/MonetizationModal';
 import { PreMatchModal } from './components/PreMatchModal';
 import { RetentionModal, type RetentionTab } from './components/RetentionModal';
+import { type RewardPopupData, RewardPopupModal } from './components/RewardPopupModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShopView } from './components/ShopView';
 import { SquadCodexView } from './components/SquadCodexView';
@@ -48,8 +49,9 @@ export default function App() {
   const [showPreMatch, setShowPreMatch] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [retentionTab, setRetentionTab] = useState<RetentionTab | null>(() =>
-    canCheckInToday(save) ? 'checkin' : null
+    save.totalMatches > 0 && canCheckInToday(save) ? 'checkin' : null
   );
+  const [rewardPopup, setRewardPopup] = useState<RewardPopupData | null>(null);
   const [pendingAd, setPendingAd] = useState<(() => void) | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -70,6 +72,7 @@ export default function App() {
     !showPreMatch &&
     !showStageMap &&
     !showSettings &&
+    !rewardPopup &&
     !pendingAd;
 
   const handleMetaGuideAction = (step: MetaGuideStepId) => {
@@ -143,6 +146,7 @@ export default function App() {
     copy,
     runSimulatedAd,
     flashToast,
+    onShowRewardPopup: setRewardPopup,
   });
 
   const startBattleSession = (stageId: number, bonusGold: number, enableTutorial: boolean) => {
@@ -217,6 +221,7 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     audioEngine.play('click');
+                    hapticsEngine.trigger('light');
                     const nextLoc: Locale = save.locale === 'zh' ? 'en' : 'zh';
                     actions.updateSave((s) => ({ ...s, locale: nextLoc }));
                   }}
@@ -228,6 +233,7 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     audioEngine.play('click');
+                    hapticsEngine.trigger('light');
                     setShowSettings(true);
                   }}
                   aria-label="Settings"
@@ -262,7 +268,6 @@ export default function App() {
                 <SquadCodexView
                   save={save}
                   copy={copy}
-                  onToggleDeck={actions.toggleDeck}
                   onUpgradeUnit={actions.upgradeUnit}
                   onPromoteUnit={actions.promoteUnit}
                   onUpgradeKeep={actions.upgradeKeep}
@@ -320,7 +325,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       audioEngine.play('click');
-                      hapticsEngine.trigger('light');
+                      hapticsEngine.trigger('selection');
                       setTab(item.id);
                     }}
                     className={`relative h-[58px] flex flex-col items-center justify-center gap-0.5 cursor-pointer iron-plate-shadow-sm transition-transform duration-100 hover:brightness-110 active:translate-y-0.5 ${
@@ -427,12 +432,19 @@ export default function App() {
               setBonusStartGold(0);
               setShowStageMap(false);
               setShowPreMatch(false);
-              setRetentionTab('checkin');
+              setRetentionTab(null);
+              setRewardPopup(null);
               flashToast(copy.settings.resetProgressDone);
             }}
             onClose={() => setShowSettings(false)}
           />
         )}
+
+        <RewardPopupModal
+          popup={rewardPopup}
+          copy={copy}
+          onClose={() => setRewardPopup(null)}
+        />
 
         {pendingAd && <SimulatedAdOverlay copy={copy} onComplete={pendingAd} />}
 

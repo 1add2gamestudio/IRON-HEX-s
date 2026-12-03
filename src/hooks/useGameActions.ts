@@ -1,7 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react';
+import type { RewardPopupData } from '../components/RewardPopupModal';
 import { executeArmoryRequisition } from '../core/gacha';
 import {
   applyRewardGrant,
+  canCheckInToday,
   canPromoteUnit,
   claimCheckIn,
   getDailyBlackMarketOffers,
@@ -17,7 +19,9 @@ import {
 } from '../core/metaRules';
 import {
   ACHIEVEMENTS,
+  CHECK_IN_REWARDS,
   CODEX_MILESTONES,
+  DAILY_CHEST_REWARD,
   DAILY_CHEST_SPEEDUP_CRYSTALS,
   LEVEL_MILESTONES,
   NEWBIE_TASKS,
@@ -36,6 +40,7 @@ interface UseGameActionsParams {
   copy: GameCopy;
   runSimulatedAd: (onGrant: () => void) => void;
   flashToast: (msg: string) => void;
+  onShowRewardPopup: (popup: RewardPopupData) => void;
 }
 
 export function useGameActions({
@@ -45,8 +50,20 @@ export function useGameActions({
   copy,
   runSimulatedAd,
   flashToast,
+  onShowRewardPopup,
 }: UseGameActionsParams) {
   const updateSave = (updater: (prev: SaveData) => SaveData) => setSave((prev) => updater(prev));
+
+  const emitReward = (
+    sourceLabel: string,
+    coins: number,
+    crystals: number,
+    unitIds?: UnitId[],
+    itemCount?: number
+  ) => {
+    if (coins <= 0 && crystals <= 0 && (!unitIds || unitIds.length === 0)) return;
+    onShowRewardPopup({ sourceLabel, coins, crystals, unitIds, itemCount });
+  };
 
   return {
     updateSave,
@@ -115,25 +132,38 @@ export function useGameActions({
     claimCodex: (count: number) => {
       const m = CODEX_MILESTONES.find((x) => x.count === count);
       if (!m) return;
+      if (save.claimedCodexMilestones.includes(count) || getUnlockedUnitCount(save) < count) return;
       updateSave((s) => {
         if (s.claimedCodexMilestones.includes(count) || getUnlockedUnitCount(s) < count) return s;
         const next = applyRewardGrant(s, m.reward);
         next.claimedCodexMilestones.push(count);
         return next;
       });
+      emitReward(
+        `${copy.rewardPopup.sources.codex} (${count}/12)`,
+        m.reward.coins ?? 0,
+        m.reward.crystals ?? 0,
+        m.reward.unitId ? [m.reward.unitId] : undefined
+      );
     },
 
-    claimMonthlyDaily: () =>
+    claimMonthlyDaily: () => {
+      const now = Date.now();
+      const today = todayStamp(now);
+      if (save.monthlyPassExpiresAt <= now || save.lastMonthlyClaimDate === today) return;
       updateSave((s) => {
-        const now = Date.now();
-        const today = todayStamp(now);
-        if (s.monthlyPassExpiresAt <= now || s.lastMonthlyClaimDate === today) return s;
-        return { ...s, crystals: s.crystals + 40, lastMonthlyClaimDate: today };
-      }),
+        const t = Date.now();
+        const stamp = todayStamp(t);
+        if (s.monthlyPassExpiresAt <= t || s.lastMonthlyClaimDate === stamp) return s;
+        return { ...s, crystals: s.crystals + 40, lastMonthlyClaimDate: stamp };
+      });
+      emitReward(copy.rewardPopup.sources.monthly, 0, 40);
+    },
 
     claimLevelFund: (lv: number) => {
       const item = LEVEL_FUND_REWARDS.find((f) => f.level === lv);
       if (!item) return;
+      if (save.claimedLevelFundLevels.includes(lv) || save.keepLevel < lv) return;
       updateSave((s) =>
         s.claimedLevelFundLevels.includes(lv) || s.keepLevel < lv
           ? s
@@ -143,30 +173,70 @@ export function useGameActions({
               claimedLevelFundLevels: [...s.claimedLevelFundLevels, lv],
             }
       );
+      emitReward(`${copy.rewardPopup.sources.levelFund} · Lv.${lv}`, 0, item.crystals);
     },
 
-    claimStarterGift: () =>
+    claimStarterGift: () => {
+      if (save.starterGiftClaimed) return;
       updateSave((s) => {
         if (s.starterGiftClaimed) return s;
         const next = applyRewardGrant(s, STARTER_GIFT);
         next.starterGiftClaimed = true;
         return next;
-      }),
+      });
+      emitReward(
+        copy.rewardPopup.sources.starterGift,
+        STARTER_GIFT.coins ?? 0,
+        STARTER_GIFT.crystals ?? 0,
+        STARTER_GIFT.unitId ? [STARTER_GIFT.unitId] : undefined
+      );
+    },
 
-    claimCheckIn: () => updateSave((s) => claimCheckIn(s) ?? s),
+    claimCheckIn: () => {
+      if (!canCheckInToday(save)) return;
+      const dayIdx = save.checkInDay % CHECK_IN_REWARDS.length;
+      const rew = CHECK_IN_REWARDS[dayIdx];
+      updateSave((s) => claimCheckIn(s) ?? s);
+      emitReward(
+        `${copy.rewardPopup.sources.checkin} · ${copy.retention.dayPrefix} ${dayIdx + 1}`,
+        rew.coins ?? 0,
+        rew.crystals ?? 0,
+        rew.unitId ? [rew.unitId] : undefined
+      );
+    },
 
     claimTask: (id: string) => {
       const t = NEWBIE_TASKS.find((x) => x.id === id);
       if (!t) return;
+      if (save.claimedTasks.includes(id) || t.getValue(save) < t.target) return;
       updateSave((s) => {
         if (s.claimedTasks.includes(id) || t.getValue(s) < t.target) return s;
         const next = applyRewardGrant(s, t.reward);
         next.claimedTasks.push(id);
         return next;
       });
+      emitReward(
+        copy.retention.tasks[id] ?? copy.rewardPopup.sources.task,
+        t.reward.coins ?? 0,
+        t.reward.crystals ?? 0,
+        t.reward.unitId ? [t.reward.unitId] : undefined
+      );
     },
 
-    claimAllTasks: () =>
+    claimAllTasks: () => {
+      let totalCoins = 0;
+      let totalCrystals = 0;
+      let count = 0;
+      const unitIds: UnitId[] = [];
+      for (const t of NEWBIE_TASKS) {
+        if (!save.claimedTasks.includes(t.id) && t.getValue(save) >= t.target) {
+          totalCoins += t.reward.coins ?? 0;
+          totalCrystals += t.reward.crystals ?? 0;
+          if (t.reward.unitId) unitIds.push(t.reward.unitId);
+          count++;
+        }
+      }
+      if (count === 0) return;
       updateSave((s) => {
         let cur = s;
         for (const t of NEWBIE_TASKS) {
@@ -176,22 +246,49 @@ export function useGameActions({
           }
         }
         return cur;
+      });
+      emitReward(copy.rewardPopup.sources.tasksAll, totalCoins, totalCrystals, unitIds, count);
+    },
+
+    openChest: () => {
+      const now = Date.now();
+      if (now < save.dailyChestReadyAt) return;
+      updateSave((s) => {
+        const t = Date.now();
+        if (t < s.dailyChestReadyAt) return s;
+        return openDailyChest(s, t);
+      });
+      emitReward(
+        copy.rewardPopup.sources.chest,
+        DAILY_CHEST_REWARD.coins ?? 0,
+        DAILY_CHEST_REWARD.crystals ?? 0
+      );
+    },
+
+    chestSpeedUpAd: () =>
+      runSimulatedAd(() => {
+        updateSave((s) => openDailyChest(s));
+        emitReward(
+          copy.rewardPopup.sources.chest,
+          DAILY_CHEST_REWARD.coins ?? 0,
+          DAILY_CHEST_REWARD.crystals ?? 0
+        );
       }),
 
-    openChest: () =>
-      updateSave((s) => {
-        const now = Date.now();
-        if (now < s.dailyChestReadyAt) return s;
-        return openDailyChest(s, now);
-      }),
-    chestSpeedUpAd: () => runSimulatedAd(() => updateSave((s) => openDailyChest(s))),
-    chestSpeedUpCrystals: () =>
+    chestSpeedUpCrystals: () => {
+      if (save.crystals < DAILY_CHEST_SPEEDUP_CRYSTALS) return;
       updateSave((s) => {
         if (s.crystals < DAILY_CHEST_SPEEDUP_CRYSTALS) return s;
         const next = openDailyChest(s);
         next.crystals -= DAILY_CHEST_SPEEDUP_CRYSTALS;
         return next;
-      }),
+      });
+      emitReward(
+        copy.rewardPopup.sources.chest,
+        DAILY_CHEST_REWARD.coins ?? 0,
+        DAILY_CHEST_REWARD.crystals ?? 0
+      );
+    },
 
     spinWheel: (
       useAd: boolean,
@@ -223,15 +320,35 @@ export function useGameActions({
     claimAchievement: (id: string) => {
       const a = ACHIEVEMENTS.find((x) => x.id === id);
       if (!a) return;
+      if (save.claimedAchievements.includes(id) || a.getValue(save) < a.target) return;
       updateSave((s) => {
         if (s.claimedAchievements.includes(id) || a.getValue(s) < a.target) return s;
         const next = applyRewardGrant(s, a.reward);
         next.claimedAchievements.push(id);
         return next;
       });
+      emitReward(
+        copy.retention.achievements[id] ?? copy.rewardPopup.sources.achievement,
+        a.reward.coins ?? 0,
+        a.reward.crystals ?? 0,
+        a.reward.unitId ? [a.reward.unitId] : undefined
+      );
     },
 
-    claimAllAchievements: () =>
+    claimAllAchievements: () => {
+      let totalCoins = 0;
+      let totalCrystals = 0;
+      let count = 0;
+      const unitIds: UnitId[] = [];
+      for (const a of ACHIEVEMENTS) {
+        if (!save.claimedAchievements.includes(a.id) && a.getValue(save) >= a.target) {
+          totalCoins += a.reward.coins ?? 0;
+          totalCrystals += a.reward.crystals ?? 0;
+          if (a.reward.unitId) unitIds.push(a.reward.unitId);
+          count++;
+        }
+      }
+      if (count === 0) return;
       updateSave((s) => {
         let cur = s;
         for (const a of ACHIEVEMENTS) {
@@ -241,28 +358,50 @@ export function useGameActions({
           }
         }
         return cur;
-      }),
+      });
+      emitReward(
+        copy.rewardPopup.sources.achievementsAll,
+        totalCoins,
+        totalCrystals,
+        unitIds,
+        count
+      );
+    },
 
     claimRank: (rankIdx: number) => {
       const r = RANKS.find((x) => x.index === rankIdx);
       if (!r) return;
+      if (save.claimedRankMilestones.includes(rankIdx) || save.trophies < r.trophiesRequired) return;
       updateSave((s) => {
         if (s.claimedRankMilestones.includes(rankIdx) || s.trophies < r.trophiesRequired) return s;
         const next = applyRewardGrant(s, r.reward);
         next.claimedRankMilestones.push(rankIdx);
         return next;
       });
+      emitReward(
+        `${copy.rewardPopup.sources.rank} · ${copy.ranks[rankIdx] ?? ''}`,
+        r.reward.coins ?? 0,
+        r.reward.crystals ?? 0,
+        r.reward.unitId ? [r.reward.unitId] : undefined
+      );
     },
 
     claimLevel: (lv: number) => {
       const m = LEVEL_MILESTONES.find((x) => x.level === lv);
       if (!m) return;
+      if (save.claimedLevelMilestones.includes(lv) || save.keepLevel < lv) return;
       updateSave((s) => {
         if (s.claimedLevelMilestones.includes(lv) || s.keepLevel < lv) return s;
         const next = applyRewardGrant(s, m.reward);
         next.claimedLevelMilestones.push(lv);
         return next;
       });
+      emitReward(
+        `${copy.rewardPopup.sources.level} · Lv.${lv}`,
+        m.reward.coins ?? 0,
+        m.reward.crystals ?? 0,
+        m.reward.unitId ? [m.reward.unitId] : undefined
+      );
     },
   };
 }

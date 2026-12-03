@@ -1,5 +1,5 @@
 import type { HexTile, UnitEntity } from '../types/game';
-import { isAdjacentToOwner, worldDistance } from './hexMath';
+import { getConnectedOwnerKeys, worldDistance } from './hexMath';
 
 export interface AiDecisionParams {
   tiles: Map<string, HexTile>;
@@ -7,6 +7,7 @@ export interface AiDecisionParams {
   aiGold: number;
   elapsedSec: number;
   stageId: number;
+  enemyKeepKey: string;
   enemyKeepTile: HexTile | null;
 }
 
@@ -24,7 +25,8 @@ export function getAdaptiveAiModifiers(consecutiveLosses: number): {
 }
 
 export function chooseAiFlipTarget(params: AiDecisionParams): HexTile | null {
-  const { tiles, units, aiGold, elapsedSec, stageId, enemyKeepTile } = params;
+  const { tiles, units, aiGold, elapsedSec, stageId, enemyKeepKey, enemyKeepTile } = params;
+  const connected = getConnectedOwnerKeys(enemyKeepKey, tiles, 'enemy');
   const candidates: Array<{ tile: HexTile; score: number }> = [];
 
   const keepThreatened =
@@ -33,7 +35,7 @@ export function chooseAiFlipTarget(params: AiDecisionParams): HexTile | null {
       (u) =>
         !u.dead &&
         u.owner === 'player' &&
-        worldDistance(u.x, u.y, enemyKeepTile.x, enemyKeepTile.y) < 5.6
+        worldDistance(u.x, u.y, enemyKeepTile.x, enemyKeepTile.y) < 6.2
     );
 
   let aiMines = 0;
@@ -55,34 +57,41 @@ export function chooseAiFlipTarget(params: AiDecisionParams): HexTile | null {
       if (u.x < 0) aiLeftUnits++;
       else aiRightUnits++;
     } else if (u.y < 1.5) {
-      // Player troops pushing into northern/mid battlefield
       if (u.x < 0) playerPushLeft++;
       else playerPushRight++;
     }
   }
 
   for (const tile of tiles.values()) {
-    if (tile.revealed || tile.cost > aiGold) continue;
-    if (!isAdjacentToOwner(tile, tiles, 'enemy')) continue;
+    if (tile.revealed || tile.owner !== 'enemy' || tile.cost > aiGold) continue;
+    if (!connected.has(tile.key)) continue;
+
+    // Avoid building fragile structures right on top of a hostile player squad
+    const hostileRightOnTile = units.some(
+      (u) => !u.dead && u.owner === 'player' && worldDistance(u.x, u.y, tile.x, tile.y) < 1.8
+    );
 
     let score = 20;
+    if (hostileRightOnTile) score -= 55;
 
-    if (tile.fixedMine && aiMines < 2) {
-      score += 130;
+    if (tile.fixedMine && aiMines < 2 && tile.r <= -4) {
+      score += 135;
     } else if (tile.intent === 'mine') {
-      const needEconomy = aiMines < (stageId >= 5 ? 3 : 2) && elapsedSec < 95;
-      score += needEconomy ? 96 : 52;
-      if (tile.cost >= 100) score += 16;
+      const needEconomy = aiMines < (stageId >= 5 ? 3 : 2) && elapsedSec < 105;
+      score += needEconomy ? 96 : 48;
+      if (tile.cost >= 100) score += 14;
+      // Strongly prefer safer backline mines over exposed midline mines
+      score += Math.max(0, -tile.r - 2) * 8;
     } else if (tile.intent === 'tower') {
-      score += keepThreatened ? 118 : 50;
-      if (playerPushLeft > playerPushRight && tile.x < 0) score += 26;
-      if (playerPushRight > playerPushLeft && tile.x >= 0) score += 26;
+      score += keepThreatened ? 124 : 52;
+      if (playerPushLeft > playerPushRight && tile.x < 0) score += 28;
+      if (playerPushRight > playerPushLeft && tile.x >= 0) score += 28;
+      if (tile.r <= -4) score += 14;
     } else if (tile.intent === 'barracks') {
-      score += aiBarracks < 2 ? 92 : 68;
-      if (tile.cost >= 250) score += 34;
+      score += aiBarracks < 2 ? 96 : 70;
+      if (tile.cost >= 250) score += 36;
       else if (tile.cost >= 100) score += 22;
 
-      // Reinforce threatened or weaker flank
       if (playerPushLeft > aiLeftUnits && tile.x < 0) score += 28;
       if (playerPushRight > aiRightUnits && tile.x >= 0) score += 28;
       if (stageId >= 4) {
@@ -90,15 +99,18 @@ export function chooseAiFlipTarget(params: AiDecisionParams): HexTile | null {
         const isWeakRight = aiRightUnits < aiLeftUnits && tile.x >= 0;
         if (isWeakLeft || isWeakRight) score += 18;
       }
+      // Prefer mid-backline barracks early (-6..-3), pushing forward as army establishes control
+      if (elapsedSec < 35) {
+        score += Math.max(0, -tile.r - 2) * 5;
+      } else {
+        score += Math.max(0, 7 - Math.abs(tile.r + 2)) * 3.5;
+      }
     } else if (tile.intent === 'mystery') {
-      score += aiGold >= 140 ? 28 : 6;
+      score += aiGold >= 150 ? 22 : 4;
     }
 
-    // Push forward toward contested midline while protecting Keep when threatened
     if (keepThreatened) {
-      score += Math.max(0, -tile.r) * 3;
-    } else {
-      score += Math.max(0, 8 - Math.abs(tile.r)) * 2.6;
+      score += Math.max(0, -tile.r) * 4.5;
     }
     candidates.push({ tile, score });
   }

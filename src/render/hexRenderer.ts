@@ -71,7 +71,7 @@ export function drawHexTileBase(
   tile: HexTile,
   cam: CameraTransform,
   withBounce = false,
-  topology: MapTopology = 'rustwater'
+  _topology: MapTopology = 'rustwater'
 ): void {
   const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
   const rx = cam.scale * 0.985;
@@ -83,34 +83,24 @@ export function drawHexTileBase(
   ctx.translate(sx, sy);
   if (bounce !== 0) ctx.scale(1, 1 + bounce);
 
-  // Preserve strict Red (enemy) / Green (player) base decks while giving each zone distinct neutral iron/basalt/dreadnought hulls
-  const unrevLit =
-    topology === 'slag_atoll'
-      ? '#4A3936'
-      : topology === 'dreadnought_citadel'
-        ? '#394659'
-        : topology === 'twin_gantry'
-          ? '#384B59'
-          : '#3E4850';
-  const unrevDark =
-    topology === 'slag_atoll'
-      ? '#261816'
-      : topology === 'dreadnought_citadel'
-        ? '#1A2230'
-        : topology === 'twin_gantry'
-          ? '#1A2733'
-          : '#1E252B';
-
-  const litSide = !tile.revealed
-    ? unrevLit
-    : tile.owner === 'player'
-      ? '#446141'
-      : '#853920';
-  const darkSide = !tile.revealed
-    ? unrevDark
-    : tile.owner === 'player'
-      ? '#243925'
-      : '#4C1B0D';
+  // Strict Red (enemy) / Green (player) 2-color battlefield:
+  // Unsealed tiles carry deeper muted faction steel so building icons & prices read clearly;
+  // Built/revealed tiles glow with vivid fortified faction plating.
+  const isPlayer = tile.owner === 'player';
+  const litSide = isPlayer
+    ? tile.revealed
+      ? '#4B7048'
+      : '#345235'
+    : tile.revealed
+      ? '#943E22'
+      : '#6E2E1A';
+  const darkSide = isPlayer
+    ? tile.revealed
+      ? '#243C25'
+      : '#1A2D1C'
+    : tile.revealed
+      ? '#521D0E'
+      : '#3B150B';
 
   const v0 = { x: rx * HEX_UNIT_VERTS[0].x, y: ry * HEX_UNIT_VERTS[0].y };
   const v1 = { x: rx * HEX_UNIT_VERTS[1].x, y: ry * HEX_UNIT_VERTS[1].y };
@@ -120,17 +110,13 @@ export function drawHexTileBase(
   drawCliffWall(ctx, v2, v3, depth, litSide);
   drawCliffWall(ctx, v1, v2, depth, litSide);
 
-  // Armor plate top clipped with painted metal texture
+  // Armor plate top clipped with painted faction metal texture
   ctx.save();
   traceHexPath(ctx, 0, 0, rx, ry);
   ctx.clip();
 
-  const texKey: TextureKey = !tile.revealed
-    ? 'metal'
-    : tile.owner === 'player'
-      ? 'hex_player'
-      : 'hex_enemy';
-  const texScale = !tile.revealed ? 0.24 : 0.19;
+  const texKey: TextureKey = isPlayer ? 'hex_player' : 'hex_enemy';
+  const texScale = tile.revealed ? 0.19 : 0.22;
   const pattern = getScaledPattern(ctx, texKey, texScale);
 
   if (pattern) {
@@ -143,44 +129,60 @@ export function drawHexTileBase(
     ctx.restore();
 
     const wash = ctx.createLinearGradient(-rx, -ry, rx, ry);
-    if (!tile.revealed) {
-      if (topology === 'slag_atoll') {
-        wash.addColorStop(0, 'rgba(186, 108, 72, 0.26)');
-        wash.addColorStop(1, 'rgba(26, 10, 8, 0.52)');
-      } else if (topology === 'dreadnought_citadel') {
-        wash.addColorStop(0, 'rgba(130, 168, 212, 0.24)');
-        wash.addColorStop(1, 'rgba(10, 16, 28, 0.5)');
-      } else if (topology === 'twin_gantry') {
-        wash.addColorStop(0, 'rgba(120, 174, 206, 0.22)');
-        wash.addColorStop(1, 'rgba(8, 18, 28, 0.48)');
+    if (isPlayer) {
+      if (tile.revealed) {
+        wash.addColorStop(0, 'rgba(176, 236, 152, 0.22)');
+        wash.addColorStop(0.55, 'rgba(56, 114, 58, 0.14)');
+        wash.addColorStop(1, 'rgba(12, 28, 16, 0.32)');
       } else {
-        wash.addColorStop(0, 'rgba(130, 146, 158, 0.2)');
-        wash.addColorStop(1, 'rgba(10, 15, 19, 0.45)');
+        wash.addColorStop(0, 'rgba(116, 186, 118, 0.18)');
+        wash.addColorStop(0.55, 'rgba(28, 62, 34, 0.34)');
+        wash.addColorStop(1, 'rgba(8, 22, 13, 0.56)');
       }
-    } else if (tile.owner === 'player') {
-      wash.addColorStop(0, 'rgba(162, 218, 138, 0.16)');
-      wash.addColorStop(0.6, 'rgba(56, 98, 54, 0.12)');
-      wash.addColorStop(1, 'rgba(14, 28, 18, 0.34)');
+    } else if (tile.revealed) {
+      wash.addColorStop(0, 'rgba(255, 178, 104, 0.22)');
+      wash.addColorStop(0.55, 'rgba(178, 56, 24, 0.18)');
+      wash.addColorStop(1, 'rgba(42, 10, 6, 0.34)');
     } else {
-      wash.addColorStop(0, 'rgba(255, 168, 92, 0.16)');
-      wash.addColorStop(0.55, 'rgba(166, 54, 22, 0.18)');
-      wash.addColorStop(1, 'rgba(38, 10, 6, 0.36)');
+      wash.addColorStop(0, 'rgba(220, 114, 72, 0.16)');
+      wash.addColorStop(0.55, 'rgba(118, 34, 18, 0.36)');
+      wash.addColorStop(1, 'rgba(32, 9, 6, 0.58)');
     }
     ctx.fillStyle = wash;
     ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
   } else {
-    ctx.fillStyle = !tile.revealed ? unrevLit : tile.owner === 'player' ? '#587A52' : '#A64622';
+    ctx.fillStyle = isPlayer
+      ? tile.revealed
+        ? '#587A52'
+        : '#3E5E3D'
+      : tile.revealed
+        ? '#A64622'
+        : '#7D341C';
     ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+  }
+
+  // Subtle diagonal blueprint hatch on unsealed tiles so players instantly tell unbuilt vs built territory
+  if (!tile.revealed) {
+    ctx.strokeStyle = isPlayer ? 'rgba(187, 247, 208, 0.09)' : 'rgba(254, 202, 202, 0.08)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let d = -rx * 1.4; d <= rx * 1.4; d += rx * 0.42) {
+      ctx.moveTo(d - ry * 0.6, -ry);
+      ctx.lineTo(d + ry * 0.6, ry);
+    }
+    ctx.stroke();
   }
 
   // Raised inner steel bevel rim
   traceHexPath(ctx, 0, 0, rx * 0.88, ry * 0.88);
-  ctx.strokeStyle = tile.revealed
-    ? tile.owner === 'player'
-      ? 'rgba(196, 240, 178, 0.38)'
-      : 'rgba(255, 184, 112, 0.42)'
-    : 'rgba(196, 208, 216, 0.26)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = isPlayer
+    ? tile.revealed
+      ? 'rgba(196, 248, 178, 0.48)'
+      : 'rgba(134, 239, 172, 0.30)'
+    : tile.revealed
+      ? 'rgba(255, 192, 120, 0.48)'
+      : 'rgba(252, 165, 165, 0.26)';
+  ctx.lineWidth = tile.revealed ? 1.8 : 1.3;
   ctx.stroke();
 
   // Corner iron bolts
@@ -205,13 +207,14 @@ export function drawBakedUnrevealedEmblem(
   ctx: CanvasRenderingContext2D,
   tile: HexTile,
   cam: CameraTransform,
-  canFlip: boolean
+  canFlip: boolean,
+  isConnectedPlayer = false
 ): void {
   if (tile.revealed) return;
   const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
   ctx.save();
   ctx.translate(sx, sy);
-  drawUnrevealedEmblem(ctx, tile, cam.scale, canFlip);
+  drawUnrevealedEmblem(ctx, tile, cam.scale, canFlip, isConnectedPlayer);
   ctx.restore();
 }
 
@@ -555,9 +558,17 @@ function drawUnrevealedEmblem(
   ctx: CanvasRenderingContext2D,
   tile: HexTile,
   scale: number,
-  canFlip: boolean
+  canFlip: boolean,
+  isConnectedPlayer: boolean
 ): void {
   const isMystery = tile.intent === 'mystery';
+  const isEnemyTile = tile.owner === 'enemy';
+
+  if (isEnemyTile) {
+    ctx.globalAlpha = 0.62;
+  } else if (!isConnectedPlayer) {
+    ctx.globalAlpha = 0.56;
+  }
 
   if (isMystery) {
     const r = scale * 0.38;
@@ -566,7 +577,7 @@ function drawUnrevealedEmblem(
     ctx.arc(0, 2.2, r + 1.8, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = canFlip ? '#0EA5E9' : '#1E4658';
+    ctx.fillStyle = canFlip ? '#0EA5E9' : isEnemyTile ? '#4C1D1B' : '#1E4658';
     ctx.strokeStyle = DIESEL_PALETTE.ink;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -591,18 +602,27 @@ function drawUnrevealedEmblem(
     return;
   }
 
-  // Priced neutral tile: keeps silver hex deck intact, adds crisp building emblem + gold price!
+  // Priced buildable site emblem over Red or Green faction hex deck
   const plateW = scale * 1.06;
   const plateH = scale * 0.94;
-  ctx.fillStyle = canFlip ? 'rgba(28, 22, 10, 0.78)' : 'rgba(12, 17, 22, 0.66)';
-  ctx.strokeStyle = canFlip ? '#FACC15' : 'rgba(148, 163, 184, 0.45)';
+  ctx.fillStyle = canFlip
+    ? 'rgba(28, 22, 10, 0.82)'
+    : isEnemyTile
+      ? 'rgba(34, 12, 10, 0.62)'
+      : 'rgba(10, 20, 14, 0.72)';
+  ctx.strokeStyle = canFlip
+    ? '#FACC15'
+    : isEnemyTile
+      ? 'rgba(248, 113, 113, 0.4)'
+      : isConnectedPlayer
+        ? 'rgba(134, 239, 172, 0.48)'
+        : 'rgba(148, 163, 184, 0.35)';
   ctx.lineWidth = canFlip ? 1.8 : 1.2;
   ctx.beginPath();
   ctx.roundRect(-plateW / 2, -plateH / 2, plateW, plateH, scale * 0.2);
   ctx.fill();
   ctx.stroke();
 
-  // Top emblem icon (Barracks = sword+shield, Turret = crosshair, Foundry = flame)
   const iconFg = canFlip ? '#FFF7CC' : '#E2E8F0';
   const iconAccent =
     tile.intent === 'mine'
@@ -615,7 +635,9 @@ function drawUnrevealedEmblem(
           : '#60A5FA'
         : canFlip
           ? '#4ADE80'
-          : '#94A3B8';
+          : isEnemyTile
+            ? '#F87171'
+            : '#86EFAC';
 
   const glyphIntent =
     tile.intent === 'mine' || tile.intent === 'tower' ? tile.intent : 'barracks';
@@ -629,7 +651,7 @@ function drawUnrevealedEmblem(
   ctx.lineWidth = 3.0;
   ctx.strokeStyle = DIESEL_PALETTE.ink;
   ctx.strokeText(label, 0, scale * 0.24);
-  ctx.fillStyle = canFlip ? '#FDE047' : '#CBD5E1';
+  ctx.fillStyle = canFlip ? '#FDE047' : isEnemyTile ? '#FCA5A5' : '#CBD5E1';
   ctx.fillText(label, 0, scale * 0.24);
 
   // Tier pips for high-tier 100g / 250g Barracks & Gold Mines so elite tiers read instantly
@@ -649,24 +671,59 @@ export function drawTutorialPointer(
   ctx: CanvasRenderingContext2D,
   tile: HexTile,
   cam: CameraTransform,
-  time: number
+  time: number,
+  viewW = 430,
+  viewH = 860
 ): void {
   const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
-  const bob = Math.sin(time * 7) * 6;
+  const bob = Math.sin(time * 7.5) * 7;
+  const spotR = cam.scale * 1.62;
 
   ctx.save();
-  ctx.translate(sx, sy - cam.scale * 0.92 + bob);
+
+  // Soft dark spotlight scrim with an even-odd circular cutout focusing eyes directly on the target hex
+  ctx.fillStyle = 'rgba(3, 8, 12, 0.44)';
+  ctx.beginPath();
+  ctx.rect(-40, -40, viewW + 80, viewH + 80);
+  ctx.arc(sx, sy, spotR, 0, Math.PI * 2, true);
+  ctx.fill('evenodd');
+
+  // Expanding concentric golden pulse rings around the target hex
+  for (let k = 0; k < 2; k++) {
+    const phase = (time * 1.35 + k * 0.5) % 1;
+    const ringR = cam.scale * (0.95 + phase * 0.9);
+    ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - phase) * 0.85})`;
+    ctx.lineWidth = 3.2 * (1 - phase * 0.5);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, ringR, ringR * 0.87, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Bold bouncing golden chevron arrow pointing straight onto the target tile
+  ctx.translate(sx, sy - cam.scale * 1.08 + bob);
+  ctx.fillStyle = 'rgba(4, 7, 10, 0.65)';
+  ctx.beginPath();
+  ctx.moveTo(0, 22);
+  ctx.lineTo(-16, -2);
+  ctx.lineTo(-6, -2);
+  ctx.lineTo(-6, -22);
+  ctx.lineTo(6, -22);
+  ctx.lineTo(6, -2);
+  ctx.lineTo(16, -2);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.fillStyle = '#FAD02C';
   ctx.strokeStyle = DIESEL_PALETTE.ink;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
-  ctx.moveTo(0, 14);
-  ctx.lineTo(-11, -4);
-  ctx.lineTo(-4, -4);
-  ctx.lineTo(-4, -18);
-  ctx.lineTo(4, -18);
-  ctx.lineTo(4, -4);
-  ctx.lineTo(11, -4);
+  ctx.moveTo(0, 18);
+  ctx.lineTo(-14, -4);
+  ctx.lineTo(-5, -4);
+  ctx.lineTo(-5, -22);
+  ctx.lineTo(5, -22);
+  ctx.lineTo(5, -4);
+  ctx.lineTo(14, -4);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();

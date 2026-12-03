@@ -5,32 +5,16 @@ import { normalizeActiveDeck } from './metaRules';
 
 /**
  * Computes exact Legendary probability for the NEXT pull (1-indexed).
- *
- * First Legendary (`isFirstGold === true`, boosted curve):
- * - Pulls 1..10:  3.5%/pull  (~30.0% cumulative early surprise within 10 pulls)
- * - Pulls 11..19: 19.5%/pull (~60.1% cumulative in the teens -> 90.1% by pull 19)
- * - Pulls 20..29: 19.5% + 8.0%/pull ramp (~9.9% tail)
- * - Pull 30:      100% hard pity
- *
- * Second Legendary onward (`isFirstGold === false`, standard curve):
- * - Pulls 1..17:  1.8% base
- * - Pulls 18..29: +8.0% per pull soft-pity ramp
- * - Pull 30:      100% hard pity
+ * - Pulls 1..35:  0.8% base
+ * - Pulls 36..49: +6.5% per pull soft-pity ramp
+ * - Pull 50:      100% hard pity (guaranteed unowned Legendary until all 3 owned)
  */
 export function getNextLegendaryRate(
   currentLegendaryPity: number,
-  isFirstGold = false
+  _isFirstGold = false
 ): number {
   const nextPullNum = currentLegendaryPity + 1;
   if (nextPullNum >= GACHA_CONFIG.hardPityPull) return 1.0;
-
-  if (isFirstGold) {
-    const fg = GACHA_CONFIG.firstGold;
-    if (nextPullNum <= fg.earlyEndPull) return fg.earlyRate;
-    if (nextPullNum <= fg.boostEndPull) return fg.boostRate;
-    const lateSteps = nextPullNum - fg.boostEndPull;
-    return Math.min(1.0, fg.boostRate + lateSteps * fg.lateStep);
-  }
 
   if (nextPullNum >= GACHA_CONFIG.softPityStartPull) {
     const steps = nextPullNum - GACHA_CONFIG.softPityStartPull + 1;
@@ -39,20 +23,33 @@ export function getNextLegendaryRate(
   return GACHA_CONFIG.baseRates.legendary;
 }
 
+/**
+ * Computes exact Epic probability for the NEXT pull (1-indexed).
+ * - Pulls 1..17:  4.2% base
+ * - Pulls 18..24: +10.0% per pull soft-pity ramp
+ * - Pull 25:      100% hard pity (guaranteed Epic+)
+ */
+export function getNextEpicRate(currentEpicPity: number): number {
+  const nextPullNum = currentEpicPity + 1;
+  if (nextPullNum >= GACHA_CONFIG.epicPityMax) return 1.0;
+  if (nextPullNum >= GACHA_CONFIG.epicSoftPityStartPull) {
+    const steps = nextPullNum - GACHA_CONFIG.epicSoftPityStartPull + 1;
+    return Math.min(1.0, GACHA_CONFIG.baseRates.epic + steps * GACHA_CONFIG.epicSoftPityStep);
+  }
+  return GACHA_CONFIG.baseRates.epic;
+}
+
 export function performSinglePull(
   save: SaveData,
   rng: () => number = Math.random
 ): { nextSave: SaveData; result: GachaPullResult } {
   const nextSave: SaveData = structuredClone(save);
   const legendariesPulled = nextSave.gacha.legendariesPulled ?? 0;
-  const isFirstGold = legendariesPulled === 0;
   const nextPullNum = nextSave.gacha.legendaryPity + 1;
-  const legendaryRate = getNextLegendaryRate(nextSave.gacha.legendaryPity, isFirstGold);
+  const legendaryRate = getNextLegendaryRate(nextSave.gacha.legendaryPity);
+  const epicRate = getNextEpicRate(nextSave.gacha.epicPity);
   const triggeredHardPity = nextPullNum >= GACHA_CONFIG.hardPityPull;
-  const softStart = isFirstGold
-    ? GACHA_CONFIG.firstGold.boostStartPull
-    : GACHA_CONFIG.softPityStartPull;
-  const triggeredSoftPity = !triggeredHardPity && nextPullNum >= softStart;
+  const triggeredSoftPity = !triggeredHardPity && nextPullNum >= GACHA_CONFIG.softPityStartPull;
 
   let rarity: Rarity;
   const roll = rng();
@@ -62,8 +59,12 @@ export function performSinglePull(
   } else if (nextSave.gacha.epicPity + 1 >= GACHA_CONFIG.epicPityMax) {
     rarity = 'epic';
   } else {
-    const epicCut = legendaryRate + GACHA_CONFIG.baseRates.epic;
-    const rareCut = epicCut + GACHA_CONFIG.baseRates.rare;
+    const epicCut = legendaryRate + epicRate;
+    const rem = Math.max(0, 1 - epicCut);
+    const rareShare =
+      GACHA_CONFIG.baseRates.rare /
+      (GACHA_CONFIG.baseRates.rare + GACHA_CONFIG.baseRates.common);
+    const rareCut = epicCut + rem * rareShare;
     if (roll < epicCut) rarity = 'epic';
     else if (roll < rareCut) rarity = 'rare';
     else rarity = 'common';

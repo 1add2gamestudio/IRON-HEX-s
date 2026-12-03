@@ -3,42 +3,32 @@ import type { RewardGrant, UnitId } from '../types/game';
 export const GACHA_CONFIG = {
   singleCostCrystals: 120,
   tenPullCostCrystals: 1200, // No 10-pull discount per Director lock
+  // ~6 Whites + ~4 Blues per 10-pull, with thrilling Epic (25 pity) & Legendary (50 pity) milestones
   baseRates: {
-    common: 0.552,
-    rare: 0.31,
-    epic: 0.12,
-    legendary: 0.018,
+    common: 0.58,
+    rare: 0.37,
+    epic: 0.042,
+    legendary: 0.008,
   },
-  epicPityMax: 10,
-  softPityStartPull: 18, // 1-indexed pull where +8% soft-pity ramp begins (2nd+ Legendary)
-  softPityStep: 0.08,
-  hardPityPull: 30,
-  // First Legendary retention curve:
-  // - Pulls 1..10:  3.5%/pull  -> 30.0% cumulative early surprise
-  // - Pulls 11..19: 19.5%/pull -> +60.1% cumulative mid-teens band (90.1% by pull 19)
-  // - Pulls 20..29: 19.5% + 8%/pull ramp -> +9.9% tail
-  // - Pull 30:      100% hard pity
-  firstGold: {
-    earlyEndPull: 10,
-    earlyRate: 0.035,
-    boostStartPull: 11,
-    boostEndPull: 19,
-    boostRate: 0.195,
-    lateStep: 0.08,
-  },
+  epicSoftPityStartPull: 18,
+  epicSoftPityStep: 0.1,
+  epicPityMax: 25,
+  softPityStartPull: 36, // 1-indexed pull where +6.5% soft-pity ramp begins
+  softPityStep: 0.065,
+  hardPityPull: 50,
   // Every single pull grants bonus military coins (even new unlocks & rank-ups)
   pullBaseCoins: {
     common: 60,
     rare: 120,
-    epic: 250,
-    legendary: 500,
+    epic: 280,
+    legendary: 600,
   },
   // Overflow conversion when unit is already max rank (C++ / B++ / A++ / SSS)
   overflowCoins: {
     common: 220,
     rare: 450,
-    epic: 1000,
-    legendary: 2500,
+    epic: 1100,
+    legendary: 2800,
   },
   overflowCrystals: {
     common: 15,

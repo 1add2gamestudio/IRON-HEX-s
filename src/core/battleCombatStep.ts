@@ -1,4 +1,5 @@
 import { BUILDING_STATS, UNITS } from '../data/units';
+import type { HapticStrength } from '../platform/haptics';
 import type { HexTile, Particle, Projectile, UnitEntity, UnitId } from '../types/game';
 import {
   createSquadEntities,
@@ -17,8 +18,17 @@ import {
 import { getMineYield } from './economy';
 import { findNearestTileKey, findNextHexOnPath } from './hexMath';
 
-const MAX_UNITS_PER_OWNER = 34;
+const MAX_UNITS_PER_OWNER = 56;
 const MAX_PROJECTILES = 72;
+
+const RARITY_SPAWN_PRIORITY: Record<'common' | 'rare' | 'epic' | 'legendary', number> = {
+  common: 1,
+  rare: 2,
+  epic: 3,
+  legendary: 4,
+};
+
+let spawnRoundRobinCursor = 0;
 
 export interface BattleSimContext {
   tiles: Map<string, HexTile>;
@@ -37,10 +47,46 @@ export interface BattleSimContext {
   addGold: (owner: 'player' | 'enemy', amount: number) => void;
   addFloat: (x: number, y: number, text: string, color: string, scale?: number) => void;
   burst: (x: number, y: number, color: string, count: number, kind: Particle['kind']) => void;
-  onSfx: (kind: 'flip' | 'coin' | 'spawn' | 'hit' | 'boom' | 'victory' | 'defeat') => void;
-  onHaptic: (strength: 'light' | 'medium' | 'heavy' | 'success' | 'error') => void;
+  onSfx: (kind: 'flip' | 'coin' | 'spawn' | 'hit' | 'boom' | 'victory' | 'defeat' | 'epic_reveal') => void;
+  onHaptic: (strength: HapticStrength) => void;
   onKeepDamaged: (owner: 'player' | 'enemy', dmg: number) => void;
   onBuildingDestroyed: (wasKeep: boolean, owner: 'player' | 'enemy') => void;
+  onEliteSpawn?: (rarity: 'epic' | 'legendary', unitId: UnitId) => void;
+  onTilePainted?: () => void;
+}
+
+/**
+ * When an army hits MAX_UNITS_PER_OWNER, reclaim the lowest-priority, most-rear
+ * friendly unit(s) so higher-tier or newly ready barracks NEVER stall permanently
+ * with a full green ring.
+ */
+function reclaimUnitSlotsForSpawn(
+  ctx: BattleSimContext,
+  owner: 'player' | 'enemy',
+  neededSlots: number,
+  incomingPriority: number
+): number {
+  const candidates: Array<{ unit: UnitEntity; priority: number; score: number }> = [];
+  for (let i = 0; i < ctx.units.length; i++) {
+    const u = ctx.units[i];
+    if (u.dead || u.owner !== owner) continue;
+    const prio = RARITY_SPAWN_PRIORITY[UNITS[u.unitId].rarity];
+    if (prio > incomingPriority) continue;
+    // Prefer reclaiming strictly lower rarity first, then lower HP%, then further rear units
+    const hpRatio = u.hp / Math.max(1, u.maxHp);
+    const rearFactor = owner === 'player' ? u.y : -u.y; // larger = further back toward own Keep
+    const score = prio * 1000 + hpRatio * 120 - rearFactor * 4;
+    candidates.push({ unit: u, priority: prio, score });
+  }
+  if (candidates.length === 0) return 0;
+  candidates.sort((a, b) => a.score - b.score);
+
+  let freed = 0;
+  for (let i = 0; i < candidates.length && freed < neededSlots; i++) {
+    candidates[i].unit.dead = true;
+    freed++;
+  }
+  return freed;
 }
 
 export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: boolean): void {
@@ -54,6 +100,8 @@ export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: bo
   }
 
   const processList = (list: HexTile[], opposingBuildings: HexTile[]) => {
+    const readyBarracks: Array<{ tile: HexTile; priority: number; tier: number; idx: number }> = [];
+
     for (let i = 0; i < list.length; i++) {
       const tile = list[i];
       const b = tile.building;
@@ -69,32 +117,8 @@ export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: bo
           ctx.onSfx('coin');
         }
       } else if (b.kind === 'barracks' && b.timer >= b.interval && b.unitId) {
-        const curCount = b.owner === 'player' ? playerUnitCount : enemyUnitCount;
-        if (curCount >= MAX_UNITS_PER_OWNER) {
-          // Hold ready until a squad slot opens so no spawn tempo is wasted
-          b.timer = b.interval;
-          continue;
-        }
-        b.timer -= b.interval;
-        const spawned = createSquadEntities({
-          tile,
-          owner: b.owner,
-          unitId: b.unitId,
-          unitLevel:
-            b.owner === 'player' ? (ctx.unitLevels[b.unitId] ?? 1) : ctx.enemyUnitLevel,
-          unitRank: b.owner === 'player' ? (ctx.unitRanks[b.unitId] ?? 0) : 0,
-          barracksTier: b.tier,
-          enemyStatMult: ctx.enemyStatMult,
-          nextId: () => ctx.nextId('u'),
-          rng: ctx.rng,
-        });
-        ctx.units.push(...spawned);
-        if (b.owner === 'player') {
-          playerUnitCount += spawned.length;
-          ctx.onSfx('spawn');
-        } else {
-          enemyUnitCount += spawned.length;
-        }
+        const prio = RARITY_SPAWN_PRIORITY[UNITS[b.unitId].rarity];
+        readyBarracks.push({ tile, priority: prio, tier: b.tier, idx: i });
       } else if (b.kind === 'tower') {
         const targetUnit = findNearestEnemyUnit(ctx.units, tile.x, tile.y, b.owner, BUILDING_STATS.towerRange);
         const targetTile = targetUnit
@@ -173,6 +197,84 @@ export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: bo
             damageUnit(ctx, target, dmg);
           }
         }
+      }
+    }
+
+    if (readyBarracks.length > 0) {
+      const listLen = Math.max(1, list.length);
+      const rrOffset = spawnRoundRobinCursor % listLen;
+      readyBarracks.sort((a, b) => {
+        if (b.priority !== a.priority) return b.priority - a.priority;
+        if (b.tier !== a.tier) return b.tier - a.tier;
+        const ra = (a.idx - rrOffset + listLen) % listLen;
+        const rb = (b.idx - rrOffset + listLen) % listLen;
+        return ra - rb;
+      });
+
+      for (let r = 0; r < readyBarracks.length; r++) {
+        const entry = readyBarracks[r];
+        const tile = entry.tile;
+        const b = tile.building;
+        if (!b || !b.unitId || b.hp <= 0) continue;
+
+        const isPlayer = b.owner === 'player';
+        const squadSize = UNITS[b.unitId].squadSize;
+        let curCount = isPlayer ? playerUnitCount : enemyUnitCount;
+
+        if (curCount + squadSize > MAX_UNITS_PER_OWNER) {
+          const needed = curCount + squadSize - MAX_UNITS_PER_OWNER;
+          const freed = reclaimUnitSlotsForSpawn(ctx, b.owner, needed, entry.priority);
+          if (freed > 0) {
+            if (isPlayer) playerUnitCount -= freed;
+            else enemyUnitCount -= freed;
+            curCount -= freed;
+          }
+          if (curCount >= MAX_UNITS_PER_OWNER) {
+            // Only pauses if the entire cap is filled exclusively by strictly higher-rarity units
+            b.timer = b.interval;
+            continue;
+          }
+        }
+
+        b.timer = Math.max(0, b.timer - b.interval);
+        if (b.timer >= b.interval) b.timer = 0;
+
+        const spawned = createSquadEntities({
+          tile,
+          owner: b.owner,
+          unitId: b.unitId,
+          unitLevel: isPlayer ? ctx.unitLevels[b.unitId] ?? 1 : ctx.enemyUnitLevel,
+          unitRank: isPlayer ? ctx.unitRanks[b.unitId] ?? 0 : 0,
+          barracksTier: b.tier,
+          enemyStatMult: ctx.enemyStatMult,
+          nextId: () => ctx.nextId('u'),
+          rng: ctx.rng,
+        });
+        for (let s = 0; s < spawned.length; s++) {
+          ctx.units.push(spawned[s]);
+        }
+        if (isPlayer) {
+          playerUnitCount += spawned.length;
+          const rarity = UNITS[b.unitId].rarity;
+          if (rarity === 'epic' || rarity === 'legendary') {
+            const isLeg = rarity === 'legendary';
+            ctx.burst(tile.x, tile.y, isLeg ? '#FACC15' : '#C084FC', 1, 'ring');
+            ctx.burst(tile.x, tile.y, isLeg ? '#FEF08A' : '#E9D5FF', isLeg ? 6 : 4, 'spark');
+            ctx.addFloat(
+              tile.x,
+              tile.y - 0.52,
+              isLeg ? '★ LEGENDARY!' : '★ EPIC!',
+              isLeg ? '#FDE047' : '#D8B4FE',
+              isLeg ? 1.2 : 1.05
+            );
+            ctx.onEliteSpawn?.(rarity, b.unitId);
+          } else {
+            ctx.onSfx('spawn');
+          }
+        } else {
+          enemyUnitCount += spawned.length;
+        }
+        spawnRoundRobinCursor = (spawnRoundRobinCursor + 1) % 100000;
       }
     }
   };
@@ -320,7 +422,7 @@ function advanceUnitAndPaint(
     if (!goal) return;
     u.goalX = goal.x;
     u.goalY = goal.y;
-    u.goalTimer = 0.42;
+    u.goalTimer = 0.28;
 
     if (curTileKey) {
       const nextHex = findNextHexOnPath(curTileKey, goal.tileKey, ctx.tiles, u.laneBias);
@@ -394,8 +496,11 @@ function advanceUnitAndPaint(
   const tileKey = findNearestTileKey(u.x, u.y, ctx.tiles, 0.92);
   if (tileKey) {
     const stepped = ctx.tiles.get(tileKey)!;
-    if (tryPaintTileOnEntry(u, stepped) && u.owner === 'player') {
-      ctx.burst(stepped.x, stepped.y, '#4FA85A', 4, 'spark');
+    if (tryPaintTileOnEntry(u, stepped)) {
+      ctx.onTilePainted?.();
+      if (u.owner === 'player') {
+        ctx.burst(stepped.x, stepped.y, '#4FA85A', 4, 'spark');
+      }
     }
   }
 }
@@ -573,7 +678,20 @@ function damageBuilding(ctx: BattleSimContext, tile: HexTile, dmg: number): void
     const wasKeep = b.kind === 'keep';
     ctx.burst(tile.x, tile.y, '#F97316', wasKeep ? 20 : 10, 'smoke');
     ctx.burst(tile.x, tile.y, '#FAD02C', wasKeep ? 12 : 6, 'cog');
+    if (!wasKeep) {
+      if (b.owner === 'enemy') {
+        ctx.addGold('player', 15);
+        ctx.burst(tile.x, tile.y, '#FACC15', 1, 'ring');
+        ctx.addFloat(tile.x, tile.y - 0.65, '+15g BREACH!', '#FDE047', 1.15);
+      }
+      tile.building = null;
+      // Destroyed plots immediately revert to unsealed buildable sites so connected territory can rebuild infinitely
+      tile.revealed = false;
+      if (tile.intent === 'mystery') {
+        tile.intent = 'barracks';
+        tile.cost = 50;
+      }
+    }
     ctx.onBuildingDestroyed(wasKeep, b.owner);
-    if (!wasKeep) tile.building = null;
   }
 }

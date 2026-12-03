@@ -1,5 +1,6 @@
 import type { BattleEngine } from '../core/battleEngine';
 import { findNearestTileKey } from '../core/hexMath';
+import { hapticsEngine } from '../platform/haptics';
 import type { HexTile } from '../types/game';
 import {
   bakeSeaBackdrop,
@@ -394,7 +395,9 @@ export class BattleCanvasController {
     let hash = 17;
     for (let i = 0; i < this.sortedTiles.length; i++) {
       const t = this.sortedTiles[i];
-      const code = t.revealed ? (t.owner === 'player' ? 2 : 3) : 1;
+      const ownerCode = t.owner === 'player' ? 1 : 2;
+      const revCode = t.revealed ? 4 : 0;
+      const code = ownerCode | revCode | (t.cost << 3);
       hash = ((hash * 31) ^ code) | 0;
     }
     return hash;
@@ -459,7 +462,15 @@ export class BattleCanvasController {
       const tile = this.sortedTiles[i];
       drawHexTileBase(bctx, tile, bakeCam, false, topo);
       if (!tile.revealed) {
-        drawBakedUnrevealedEmblem(bctx, tile, bakeCam, this.flippableSet.has(tile.key));
+        const isConnectedPlayer =
+          tile.owner === 'player' && this.engine.isPlayerTileConnected(tile.key);
+        drawBakedUnrevealedEmblem(
+          bctx,
+          tile,
+          bakeCam,
+          this.flippableSet.has(tile.key),
+          isConnectedPlayer
+        );
       }
     }
     this.sceneDirty = false;
@@ -580,6 +591,7 @@ export class BattleCanvasController {
           // Tapping an existing turret toggles/highlights its full firing killzone ring
           const tapped = this.engine.tiles.get(key);
           if (tapped?.building?.kind === 'tower') {
+            hapticsEngine.trigger('selection');
             if (this.inspectedTurretKey === key) {
               this.inspectedTurretKey = null;
             } else {
@@ -699,7 +711,7 @@ export class BattleCanvasController {
       units.sort((a, b) => a.y - b.y);
     }
     for (let i = 0; i < units.length; i++) {
-      drawUnit(ctx, units[i], this.cam);
+      drawUnit(ctx, units[i], this.cam, time);
     }
 
     // 7. Projectiles
@@ -714,7 +726,7 @@ export class BattleCanvasController {
     if (tutKey) {
       const targetTile = this.engine.tiles.get(tutKey);
       if (targetTile) {
-        drawTutorialPointer(ctx, targetTile, this.cam, time);
+        drawTutorialPointer(ctx, targetTile, this.cam, time, w, h);
       }
     }
 

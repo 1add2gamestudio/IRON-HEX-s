@@ -617,13 +617,82 @@
   will-change: transform, opacity;
 }
 
+/* Epic & Legendary Full-Screen Gacha Spotlight Ceremony (GPU-composited only) */
+@keyframes spotlightRaysSpin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.animate-spotlight-rays {
+  animation: spotlightRaysSpin 22s linear infinite;
+  will-change: transform;
+}
+
+.animate-spotlight-rays-fast {
+  animation: spotlightRaysSpin 13s linear infinite;
+  will-change: transform;
+}
+
+@keyframes spotlightCardSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.42) translateY(18px);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.95) translateY(-3px);
+  }
+  80% {
+    transform: scale(1.03) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-spotlight-slam {
+  animation: spotlightCardSlam 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes goldShockwaveExpand {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.35);
+  }
+}
+
+.animate-gold-shockwave {
+  animation: goldShockwaveExpand 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-gold-shockwave-delay {
+  animation: goldShockwaveExpand 1050ms cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pod-slam,
   .unit-core-pulse,
   .wheel-slot-winner,
   .lobby-searchlight-left,
   .lobby-searchlight-right,
-  .lobby-furnace-pulse {
+  .lobby-furnace-pulse,
+  .animate-spotlight-rays,
+  .animate-spotlight-rays-fast,
+  .animate-spotlight-slam,
+  .animate-gold-shockwave,
+  .animate-gold-shockwave-delay {
     animation: none;
   }
 }

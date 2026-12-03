@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import {
   CHECK_IN_REWARDS,
   DAILY_CHEST_REWARD,
@@ -90,22 +89,7 @@ export function CheckInPanel({
   onClaim: () => void;
   onClose: () => void;
 }) {
-  const closeTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-      }
-    };
-  }, []);
-
   const closeImmediately = () => {
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
     audioEngine.play('click');
     hapticsEngine.trigger('light');
     onClose();
@@ -202,13 +186,7 @@ export function CheckInPanel({
           audioEngine.play('victory');
           hapticsEngine.trigger('success');
           onClaim();
-          if (closeTimerRef.current !== null) {
-            window.clearTimeout(closeTimerRef.current);
-          }
-          closeTimerRef.current = window.setTimeout(() => {
-            closeTimerRef.current = null;
-            onClose();
-          }, 420);
+          onClose();
         }}
         onClaimedClick={closeImmediately}
       />
@@ -270,6 +248,7 @@ export function TasksPanel({
           disabled={!hasReadyTasks}
           onClick={() => {
             audioEngine.play('coin');
+            hapticsEngine.trigger('success');
             onClaimAllTasks();
           }}
           className={`px-3 py-1.5 text-[11px] font-black tracking-wide whitespace-nowrap ${

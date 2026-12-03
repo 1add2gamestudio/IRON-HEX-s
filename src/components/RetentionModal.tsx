@@ -111,7 +111,7 @@ export function RetentionModal(props: RetentionModalProps) {
       setActiveSlotIdx(startIdx);
       setIsSpinning(true);
       audioEngine.play('click');
-      hapticsEngine.trigger('light');
+      hapticsEngine.trigger('selection');
 
       let step = 0;
       let currentIdx = startIdx;
@@ -135,7 +135,7 @@ export function RetentionModal(props: RetentionModalProps) {
           setTrailSlotIdx(prevIdx);
           setActiveSlotIdx(currentIdx);
           audioEngine.play('click');
-          hapticsEngine.trigger('light');
+          hapticsEngine.trigger('selection');
 
           if (step >= totalSteps) {
             timerRef.current = null;
@@ -152,7 +152,7 @@ export function RetentionModal(props: RetentionModalProps) {
 
             const isJackpot = Boolean(WHEEL_SLICES[sliceIndex]?.jackpot);
             audioEngine.play(isJackpot ? 'legendary' : 'victory');
-            hapticsEngine.trigger('success');
+            hapticsEngine.trigger(isJackpot ? 'celebration' : 'success');
             return;
           }
 

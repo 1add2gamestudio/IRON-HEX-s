@@ -24,7 +24,6 @@ import { TactileUnitCard } from './TactileUnitCard';
 interface SquadCodexViewProps {
   save: SaveData;
   copy: GameCopy;
-  onToggleDeck: (id: UnitId) => void;
   onUpgradeUnit: (id: UnitId) => void;
   onPromoteUnit: (id: UnitId) => void;
   onUpgradeKeep: () => void;
@@ -35,7 +34,6 @@ interface SquadCodexViewProps {
 export function SquadCodexView({
   save,
   copy,
-  onToggleDeck,
   onUpgradeUnit,
   onPromoteUnit,
   onUpgradeKeep,
@@ -116,23 +114,45 @@ export function SquadCodexView({
                 type="button"
                 disabled={!ready}
                 onClick={() => {
-                  audioEngine.play('coin');
+                  audioEngine.play('victory');
                   hapticsEngine.trigger('success');
                   onClaimCodex(m.count);
                 }}
-                className={`py-1.5 px-1 rounded-lg text-[10px] font-bold flex flex-col items-center border tabular-nums cursor-pointer ${
+                className={`relative py-1.5 px-1 rounded-lg text-[10px] font-black flex flex-col items-center justify-center gap-0.5 border tabular-nums transition-transform active:translate-y-0.5 ${
                   ready
-                    ? 'bg-amber-400 text-[#090D0F] border-[#090D0F]'
+                    ? 'comic-btn-hazard text-[#090D0F] border-[#090D0F] ring-2 ring-amber-300/80 shadow-[0_0_12px_rgba(250,208,44,0.45)] cursor-pointer'
                     : claimed
-                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/30 cursor-default'
+                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/35 cursor-default'
                       : 'bg-[#0E1519] text-slate-400 border-white/10 cursor-default'
                 }`}
               >
-                <span>{m.count}/12</span>
-                <span className="flex items-center gap-0.5">
-                  <CrystalIcon className="w-2.5 h-2.5" />
-                  {claimed ? '✓' : m.reward.crystals}
-                </span>
+                {ready ? (
+                  <>
+                    <span className="text-[11px] font-black leading-none tracking-wide">
+                      {copy.squad.codexClaim}
+                    </span>
+                    <span className="flex items-center gap-0.5 text-[10px] font-mono font-extrabold leading-none">
+                      <CrystalIcon className="w-2.5 h-2.5" />+{m.reward.crystals}
+                    </span>
+                  </>
+                ) : claimed ? (
+                  <>
+                    <span className="text-[10px] font-bold leading-none">
+                      ✓ {copy.squad.codexClaimed}
+                    </span>
+                    <span className="text-[9.5px] font-mono opacity-80 leading-none">
+                      {m.count}/12
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="leading-none">{m.count}/12</span>
+                    <span className="flex items-center gap-0.5 leading-none">
+                      <CrystalIcon className="w-2.5 h-2.5" />
+                      {m.reward.crystals}
+                    </span>
+                  </>
+                )}
               </button>
             );
           })}
@@ -193,6 +213,9 @@ export function SquadCodexView({
           })}
         </div>
 
+        <div className="text-[10.5px] font-semibold text-emerald-300/95 leading-snug">
+          {copy.squad.swapInBriefingHint}
+        </div>
         <div className="text-[10px] text-slate-300 leading-snug">
           {copy.squad.raritySlotsHint}
         </div>
@@ -265,8 +288,20 @@ export function SquadCodexView({
                     )}
                   </div>
                   <div className="text-[11px] text-slate-400 truncate">{copy.units[def.id].role}</div>
-                  <div className="text-[10px] font-mono text-slate-300 tabular-nums">
-                    {copy.squad.hp} {scaled.hp} · {copy.squad.atk} {scaled.atk} · ×{def.squadSize}
+                  <div className="text-[10px] font-mono text-slate-300 tabular-nums flex items-center gap-1 flex-wrap">
+                    <span>{copy.squad.hp} {scaled.hp}</span>
+                    <span>·</span>
+                    {def.unitClass === 'healer' ? (
+                      <span className="text-emerald-300 font-bold">
+                        {copy.squad.heal} {scaled.atk}
+                      </span>
+                    ) : (
+                      <span>{copy.squad.atk} {scaled.atk}</span>
+                    )}
+                    <span>·</span>
+                    <span>{copy.squad.rng} {def.range.toFixed(1)}</span>
+                    <span>·</span>
+                    <span>×{def.squadSize}</span>
                     {prog.unlocked && prog.rank >= MAX_UNIT_RANK ? (
                       <span className="text-amber-300 font-bold"> · {copy.squad.atkSpdBoost}</span>
                     ) : null}
@@ -287,48 +322,6 @@ export function SquadCodexView({
 
                 {prog.unlocked ? (
                   <div className="flex flex-col gap-1.5 shrink-0 min-w-[78px]">
-                    <button
-                      type="button"
-                      disabled={inDeck}
-                      onClick={() => {
-                        if (inDeck) return;
-                        audioEngine.play('click');
-                        hapticsEngine.trigger('light');
-                        onToggleDeck(def.id);
-                      }}
-                      className={`px-2.5 py-1.5 text-[10.5px] font-black tracking-wide whitespace-nowrap flex items-center justify-center gap-1 ${
-                        inDeck ? 'comic-btn-deployed cursor-default' : 'comic-btn-steel cursor-pointer'
-                      }`}
-                    >
-                      {inDeck && (
-                        <svg
-                          viewBox="0 0 16 16"
-                          className="relative z-10 w-3 h-3 shrink-0 drop-shadow-[0_1px_1px_rgba(4,18,10,0.95)]"
-                          aria-hidden="true"
-                        >
-                          <circle
-                            cx="8"
-                            cy="8"
-                            r="6.5"
-                            fill="#123820"
-                            stroke="#86EFAC"
-                            strokeWidth="1.5"
-                          />
-                          <path
-                            d="M4.8 8.2L7 10.4L11.4 5.8"
-                            fill="none"
-                            stroke="#FEF08A"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      )}
-                      <span className="relative z-10">
-                        {inDeck ? copy.squad.equipped : copy.squad.swapBtn}
-                      </span>
-                    </button>
-
                     <button
                       type="button"
                       disabled={!canUpgrade}
@@ -361,7 +354,7 @@ export function SquadCodexView({
                         disabled={!canPromote}
                         onClick={() => {
                           audioEngine.play(def.rarity === 'legendary' ? 'legendary' : 'victory');
-                          hapticsEngine.trigger('success');
+                          hapticsEngine.trigger('celebration');
                           onPromoteUnit(def.id);
                         }}
                         className={`px-2 py-1 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 whitespace-nowrap tabular-nums ${

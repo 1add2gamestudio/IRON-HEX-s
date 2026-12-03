@@ -93,23 +93,107 @@ export function findMarchGoal(
 ): { tileKey: string; x: number; y: number } | null {
   const def = UNITS[u.unitId];
 
-  // Combat units actively intercept nearby opposing troops so armies clash head-on!
+  // 1. Healers: actively seek injured allies, otherwise escort our most-forward combat squad
+  // so healers never march solo into enemy towers to die.
+  if (allUnits && def.healsAllies) {
+    let bestInjured: UnitEntity | null = null;
+    let bestInjuredScore = Infinity;
+    let bestEscort: UnitEntity | null = null;
+    let bestFrontY = u.owner === 'player' ? Infinity : -Infinity;
+
+    for (let i = 0; i < allUnits.length; i++) {
+      const ally = allUnits[i];
+      if (ally.dead || ally.owner !== u.owner || ally.id === u.id) continue;
+      const dx = ally.x - u.x;
+      const dy = ally.y - u.y;
+      const d = Math.hypot(dx, dy);
+      const hpRatio = ally.hp / Math.max(1, ally.maxHp);
+
+      if (hpRatio < 0.94 && d <= 12.5) {
+        const score = d + hpRatio * 3.5;
+        if (score < bestInjuredScore) {
+          bestInjuredScore = score;
+          bestInjured = ally;
+        }
+      }
+      if (!UNITS[ally.unitId].healsAllies && d <= 16) {
+        const isMoreForward = u.owner === 'player' ? ally.y < bestFrontY : ally.y > bestFrontY;
+        if (isMoreForward) {
+          bestFrontY = ally.y;
+          bestEscort = ally;
+        }
+      }
+    }
+
+    const followTarget = bestInjured ?? bestEscort;
+    if (followTarget) {
+      // Trail slightly behind the frontline ally so healers stay protected
+      const desiredY = bestInjured
+        ? followTarget.y
+        : followTarget.y + (u.owner === 'player' ? 0.85 : -0.85);
+      const allyKey =
+        findNearestTileKey(followTarget.x, desiredY, tiles, 1.45) ??
+        findNearestTileKey(followTarget.x, followTarget.y, tiles, 1.45);
+      if (allyKey) {
+        const allyTile = tiles.get(allyKey)!;
+        return { tileKey: allyTile.key, x: allyTile.x, y: allyTile.y };
+      }
+    }
+  }
+
+  // 2. Combat units: Home-base defense alert + wide cross-lane interception!
   if (allUnits && !def.targetsBuildingsOnly && !def.healsAllies) {
+    const ownKeep = tiles.get(u.owner === 'player' ? playerKeepKey : enemyKeepKey);
+    const unitInOwnHalf = u.owner === 'player' ? u.y >= -1.2 : u.y <= 1.2;
+
+    // 2a. Home defense priority: intercept enemies threatening our Keep or deep in our half
+    if (ownKeep && unitInOwnHalf) {
+      let urgentThreat: UnitEntity | null = null;
+      let urgentScore = Infinity;
+      for (let i = 0; i < allUnits.length; i++) {
+        const e = allUnits[i];
+        if (e.dead || e.owner === u.owner) continue;
+        const distToKeep = Math.hypot(e.x - ownKeep.x, e.y - ownKeep.y);
+        const deepInOurHalf = u.owner === 'player' ? e.y >= 2.2 : e.y <= -2.2;
+        if (distToKeep <= 8.8 || deepInOurHalf) {
+          const distToUnit = Math.hypot(e.x - u.x, e.y - u.y);
+          if (distToUnit <= 12.5) {
+            const score = distToKeep * 0.65 + distToUnit * 0.55;
+            if (score < urgentScore) {
+              urgentScore = score;
+              urgentThreat = e;
+            }
+          }
+        }
+      }
+      if (urgentThreat) {
+        const threatKey = findNearestTileKey(urgentThreat.x, urgentThreat.y, tiles, 1.45);
+        if (threatKey) {
+          const threatTile = tiles.get(threatKey)!;
+          return { tileKey: threatTile.key, x: threatTile.x, y: threatTile.y };
+        }
+      }
+    }
+
+    // 2b. Wide battlefield interception (9.5 world units) favoring nearby & deeper-pushing foes
     let bestEnemy: UnitEntity | null = null;
-    let bestD2 = 4.6 * 4.6;
+    let bestEnemyScore = Infinity;
+    const maxInterceptDist = 9.5;
     for (let i = 0; i < allUnits.length; i++) {
       const e = allUnits[i];
       if (e.dead || e.owner === u.owner) continue;
-      const dx = e.x - u.x;
-      const dy = e.y - u.y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < bestD2) {
-        bestD2 = d2;
+      const d = Math.hypot(e.x - u.x, e.y - u.y);
+      if (d > maxInterceptDist) continue;
+      // Bonus priority for enemies pushing further into our territory
+      const penetration = u.owner === 'player' ? Math.max(0, e.y) : Math.max(0, -e.y);
+      const score = d - penetration * 0.25;
+      if (score < bestEnemyScore) {
+        bestEnemyScore = score;
         bestEnemy = e;
       }
     }
     if (bestEnemy) {
-      const enemyKey = findNearestTileKey(bestEnemy.x, bestEnemy.y, tiles, 1.35);
+      const enemyKey = findNearestTileKey(bestEnemy.x, bestEnemy.y, tiles, 1.45);
       if (enemyKey) {
         const enemyTile = tiles.get(enemyKey)!;
         return { tileKey: enemyTile.key, x: enemyTile.x, y: enemyTile.y };
@@ -117,6 +201,7 @@ export function findMarchGoal(
     }
   }
 
+  // 3. March toward nearest enemy building (gentle lane preference so squads still converge naturally)
   let bestTile: HexTile | null = null;
   let bestScore = Infinity;
 
@@ -127,7 +212,7 @@ export function findMarchGoal(
     const dy = tile.y - u.y;
     const d = Math.sqrt(dx * dx + dy * dy);
     const lanePenalty =
-      u.laneBias !== 0 && Math.sign(tile.x) !== u.laneBias && tile.building.kind !== 'keep' ? 2.4 : 0;
+      u.laneBias !== 0 && Math.sign(tile.x) !== u.laneBias && tile.building.kind !== 'keep' ? 0.9 : 0;
     const score = d + lanePenalty;
     if (score < bestScore) {
       bestScore = score;

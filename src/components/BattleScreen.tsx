@@ -108,7 +108,26 @@ export function BattleScreen({
 
   useEffect(() => {
     controllerRef.current?.setPaused(paused);
-  }, [paused]);
+    audioEngine.setPausedDuck(paused && snap?.outcome === 'ongoing');
+  }, [paused, snap?.outcome]);
+
+  useEffect(() => {
+    if (!snap || snap.outcome !== 'ongoing') {
+      audioEngine.setScene('lobby');
+      audioEngine.setPausedDuck(false);
+    } else if (snap.isOverclock) {
+      audioEngine.setScene('overclock');
+    } else {
+      audioEngine.setScene('battle');
+    }
+  }, [snap?.isOverclock, snap?.outcome]);
+
+  useEffect(() => {
+    return () => {
+      audioEngine.setPausedDuck(false);
+      audioEngine.setScene('lobby');
+    };
+  }, []);
 
   const playerPct = snap
     ? Math.round((snap.playerTileCount / Math.max(1, snap.playerTileCount + snap.enemyTileCount)) * 100)
@@ -129,7 +148,7 @@ export function BattleScreen({
               type="button"
               onClick={() => {
                 audioEngine.play('click');
-                hapticsEngine.trigger('light');
+                hapticsEngine.trigger('selection');
                 const next = controllerRef.current?.toggleOverviewMode() ?? false;
                 setOverviewMode(next);
               }}
@@ -237,6 +256,7 @@ export function BattleScreen({
               onClick={() => {
                 if (snap.outcome !== 'ongoing') return;
                 audioEngine.play('click');
+                hapticsEngine.trigger('light');
                 setPaused(true);
               }}
               aria-label="Pause"
@@ -259,6 +279,36 @@ export function BattleScreen({
           {snap.lastBanner === 'overclock' && (
             <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm comic-btn-hazard font-display font-extrabold text-sm tracking-wider">
               {copy.battle.overclock}
+            </div>
+          )}
+
+          {snap.lastBanner === 'garrison_player' && (
+            <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm bg-emerald-600/95 border-2 border-[#090D0F] text-[#ECFDF5] font-display font-extrabold text-xs tracking-wider shadow-lg">
+              {copy.battle.garrisonPlayer}
+            </div>
+          )}
+
+          {snap.lastBanner === 'garrison_enemy' && (
+            <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm bg-rose-700/95 border-2 border-[#090D0F] text-[#FFF1F2] font-display font-extrabold text-xs tracking-wider shadow-lg">
+              {copy.battle.garrisonEnemy}
+            </div>
+          )}
+
+          {snap.lastBanner === 'elite_deploy' && (
+            <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm bg-purple-700/95 border-2 border-[#E9D5FF]/80 text-[#F5F3FF] font-display font-extrabold text-xs tracking-wider shadow-lg">
+              {copy.battle.eliteDeploy}
+            </div>
+          )}
+
+          {snap.lastBanner === 'legendary_deploy' && (
+            <div className="mx-auto w-fit px-4 py-1 iron-chamfer-sm comic-btn-hazard font-display font-black text-sm tracking-wider shadow-lg">
+              {copy.battle.legendaryDeploy}
+            </div>
+          )}
+
+          {snap.lastBanner === 'breach_streak' && (
+            <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm bg-amber-600/95 border-2 border-[#090D0F] text-[#FEF9C3] font-display font-extrabold text-xs tracking-wider shadow-lg">
+              {copy.battle.breachStreak}
             </div>
           )}
 
@@ -353,6 +403,7 @@ export function BattleScreen({
           snap={snap}
           result={result}
           copy={copy}
+          currentCrystals={save.crystals}
           doubled={doubled}
           onDoubleCoins={() => {
             onDoubleCoinsAd(result.coinsEarned);

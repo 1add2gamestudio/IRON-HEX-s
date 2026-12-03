@@ -1,6 +1,6 @@
 import { Info, X } from 'lucide-react';
 import { useState } from 'react';
-import { getNextLegendaryRate } from '../core/gacha';
+import { getNextEpicRate, getNextLegendaryRate } from '../core/gacha';
 import { GACHA_CONFIG } from '../data/shop';
 import { getUnitRankLabel } from '../data/units';
 import type { GameCopy } from '../i18n/en';
@@ -9,6 +9,7 @@ import { hapticsEngine } from '../platform/haptics';
 import { RARITY_COLORS } from '../render/palette';
 import type { GachaPullResult, SaveData } from '../types/game';
 import { CoinIcon, CrystalIcon, UnitBadgeSvg } from './ComicIcons';
+import { GachaSpotlightModal } from './GachaSpotlightModal';
 import { UnitRankCrestSvg } from './RankEmblems';
 import { TactileUnitCard } from './TactileUnitCard';
 
@@ -21,17 +22,16 @@ interface ArmoryGachaViewProps {
 
 export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaViewProps) {
   const [results, setResults] = useState<GachaPullResult[] | null>(null);
+  const [spotlightQueue, setSpotlightQueue] = useState<GachaPullResult[] | null>(null);
   const [showOdds, setShowOdds] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const isFirstGold = (save.gacha.legendariesPulled ?? 0) === 0;
-  const nextLegRate = getNextLegendaryRate(save.gacha.legendaryPity, isFirstGold);
-  const softStartPull = isFirstGold
-    ? GACHA_CONFIG.firstGold.boostStartPull
-    : GACHA_CONFIG.softPityStartPull;
-  const isSoftPity = save.gacha.legendaryPity + 1 >= softStartPull;
-  const epicLeft = GACHA_CONFIG.epicPityMax - save.gacha.epicPity;
-  const legLeft = GACHA_CONFIG.hardPityPull - save.gacha.legendaryPity;
+  const nextEpicRate = getNextEpicRate(save.gacha.epicPity);
+  const nextLegRate = getNextLegendaryRate(save.gacha.legendaryPity);
+  const isLegSoftPity = save.gacha.legendaryPity + 1 >= GACHA_CONFIG.softPityStartPull;
+  const isEpicSoftPity = save.gacha.epicPity + 1 >= GACHA_CONFIG.epicSoftPityStartPull;
+  const epicLeft = Math.max(1, GACHA_CONFIG.epicPityMax - save.gacha.epicPity);
+  const legLeft = Math.max(1, GACHA_CONFIG.hardPityPull - save.gacha.legendaryPity);
 
   const triggerPull = (count: 1 | 10) => {
     setNotice(null);
@@ -42,10 +42,19 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
       setNotice(copy.armory.notEnoughCrystals);
       return;
     }
-    const hasLegend = pulled.some((r) => r.rarity === 'legendary');
-    audioEngine.play(hasLegend ? 'legendary' : 'pod_slam');
-    hapticsEngine.trigger(hasLegend ? 'success' : 'heavy');
+
+    // Queue all Epic & Legendary drops for full-screen spotlight (Epic first, Legendary saves the biggest climax for last!)
+    const spotlights = pulled
+      .filter((r) => r.rarity === 'epic' || r.rarity === 'legendary')
+      .sort((a, b) => (a.rarity === 'legendary' ? 1 : 0) - (b.rarity === 'legendary' ? 1 : 0));
+
     setResults(pulled);
+    if (spotlights.length > 0) {
+      setSpotlightQueue(spotlights);
+    } else {
+      audioEngine.play('pod_slam');
+      hapticsEngine.trigger('heavy');
+    }
   };
 
   return (
@@ -107,7 +116,8 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
           <div className="flex items-center justify-between">
             <span className="text-slate-300">{copy.armory.pityEpic}</span>
             <span className="font-mono font-bold text-purple-300">
-              {save.gacha.epicPity}/{GACHA_CONFIG.epicPityMax} ({epicLeft})
+              {save.gacha.epicPity}/{GACHA_CONFIG.epicPityMax} ({epicLeft}) ·{' '}
+              {(nextEpicRate * 100).toFixed(1)}%
             </span>
           </div>
           <div className="flex items-center justify-between">
@@ -119,20 +129,22 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
           </div>
           <div className="w-full h-2 rounded-sm bg-[#090D0F] overflow-hidden">
             <div
-              className={`h-full transition-all ${isSoftPity ? 'bg-amber-400' : 'bg-cyan-400'}`}
-              style={{ width: `${(save.gacha.legendaryPity / GACHA_CONFIG.hardPityPull) * 100}%` }}
+              className={`h-full transition-all ${isLegSoftPity ? 'bg-amber-400' : 'bg-cyan-400'}`}
+              style={{ width: `${Math.min(100, (save.gacha.legendaryPity / GACHA_CONFIG.hardPityPull) * 100)}%` }}
             />
           </div>
-          {isFirstGold ? (
-            <div className="text-[11px] font-bold text-emerald-300 pt-0.5">
-              {copy.armory.firstGoldBoostActive}
+          {isLegSoftPity ? (
+            <div className="text-[11px] font-bold text-amber-300 pt-0.5">
+              {copy.armory.softPityActive}
+            </div>
+          ) : isEpicSoftPity ? (
+            <div className="text-[11px] font-bold text-purple-300 pt-0.5">
+              {copy.armory.epicSoftPityActive}
             </div>
           ) : (
-            isSoftPity && (
-              <div className="text-[11px] font-bold text-amber-300 pt-0.5">
-                {copy.armory.softPityActive}
-              </div>
-            )
+            <div className="text-[11px] font-semibold text-slate-400 pt-0.5">
+              {copy.armory.firstGoldBoostActive}
+            </div>
           )}
         </div>
       </div>
@@ -205,8 +217,17 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
         </div>
       )}
 
-      {/* Drop Pod Reveal Ceremony Modal */}
-      {results && (
+      {/* Full-Screen Cinematic Spotlight for Epic (Purple) & Legendary (Gold) Drops */}
+      {spotlightQueue && spotlightQueue.length > 0 && (
+        <GachaSpotlightModal
+          drops={spotlightQueue}
+          copy={copy}
+          onFinish={() => setSpotlightQueue(null)}
+        />
+      )}
+
+      {/* Drop Pod Summary Modal (appears after any Epic/Legendary spotlights conclude) */}
+      {results && !spotlightQueue && (
         <div className="fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-4 safe-pt safe-pb">
           <div className="comic-panel-brass rounded-2xl w-full max-w-[375px] max-h-[calc(100%-16px)] flex flex-col overflow-hidden animate-pod-slam">
             <div className="px-4 py-3 border-b border-white/10 text-center">

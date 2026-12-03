@@ -1,4 +1,4 @@
-import type { MapTopology, Rarity, UnitClass, UnitId } from '../types/game';
+import type { AudioTheme, MapTopology, Rarity, UnitClass, UnitId } from '../types/game';
 
 export interface GameCopy {
   title: string;
@@ -42,11 +42,20 @@ export interface GameCopy {
     cancel: string;
     stageRewards: string;
     firstClearBonus: string;
+    tapToSwapHint: string;
   };
   battle: {
     you: string;
     enemy: string;
     overclock: string;
+    garrisonPlayer: string;
+    garrisonEnemy: string;
+    eliteDeploy: string;
+    legendaryDeploy: string;
+    breachStreak: string;
+    nextPullReady: string;
+    nextPullAwayPrefix: string;
+    nextPullAwaySuffix: string;
     tapToFlip: string;
     keepHp: string;
     pauseTitle: string;
@@ -112,10 +121,14 @@ export interface GameCopy {
     promotedToast: string;
     raritySlotsHint: string;
     swapBtn: string;
+    swapInBriefingHint: string;
+    codexClaim: string;
+    codexClaimed: string;
     slotLockedHint: string;
     barracksOddsShort: string;
     hp: string;
     atk: string;
+    heal: string;
     rng: string;
   };
   armory: {
@@ -126,6 +139,7 @@ export interface GameCopy {
     pityEpic: string;
     pityLegend: string;
     softPityActive: string;
+    epicSoftPityActive: string;
     firstGoldBoostActive: string;
     oddsBtn: string;
     oddsTitle: string;
@@ -138,6 +152,11 @@ export interface GameCopy {
     pullBonusCoins: string;
     closeResult: string;
     notEnoughCrystals: string;
+    spotlightEpicTitle: string;
+    spotlightLegendTitle: string;
+    spotlightNext: string;
+    spotlightContinue: string;
+    spotlightSkip: string;
   };
   metaGuide: {
     badge: string;
@@ -204,10 +223,18 @@ export interface GameCopy {
   settings: {
     title: string;
     language: string;
+    audioThemeLabel: string;
+    audioThemes: Record<AudioTheme, { name: string; desc: string }>;
+    previewSceneLabel: string;
+    previewScenes: { lobby: string; battle: string; overclock: string };
+    previewSfxLabel: string;
+    previewSfx: { flip: string; coin: string; boom: string; legendary: string; victory: string };
     sfxVolume: string;
     bgmVolume: string;
     muteAll: string;
     haptics: string;
+    previewHapticsLabel: string;
+    previewHaptics: { selection: string; heavy: string; warning: string; celebration: string };
     replayTutorial: string;
     removeAds: string;
     removeAdsOwned: string;
@@ -222,6 +249,26 @@ export interface GameCopy {
     adComplete: string;
     purchaseTitle: string;
     purchaseDone: string;
+  };
+  rewardPopup: {
+    title: string;
+    claimBtn: string;
+    itemsClaimedPrefix: string;
+    itemsClaimedSuffix: string;
+    sources: {
+      checkin: string;
+      starterGift: string;
+      task: string;
+      tasksAll: string;
+      achievement: string;
+      achievementsAll: string;
+      chest: string;
+      codex: string;
+      rank: string;
+      level: string;
+      monthly: string;
+      levelFund: string;
+    };
   };
   units: Record<UnitId, { name: string; role: string }>;
 }
@@ -287,12 +334,21 @@ export const en: GameCopy = {
     cancel: 'Back',
     stageRewards: 'Rewards',
     firstClearBonus: '1st Clear',
+    tapToSwapHint: 'Tap any unlocked unit below to equip in its rarity slot',
   },
   battle: {
     you: 'YOU',
     enemy: 'DOMINION',
     overclock: '1.5x OVERCLOCK SURGE',
-    tapToFlip: 'Tap glowing iron hex to expand',
+    garrisonPlayer: 'CORE GARRISON DEPLOYED · EMERGENCY GOLD!',
+    garrisonEnemy: 'ENEMY CORE RALLIES GARRISON!',
+    eliteDeploy: '★ EPIC ACE DEPLOYED!',
+    legendaryDeploy: '★ LEGENDARY TITAN DEPLOYED!',
+    breachStreak: 'SIEGE BREACH · +15g RAID BOUNTY!',
+    nextPullReady: 'Crystals ready for an Armory Requisition!',
+    nextPullAwayPrefix: 'Only',
+    nextPullAwaySuffix: 'Crystals away from next Armory Drop',
+    tapToFlip: 'Tap glowing green hex to build',
     keepHp: 'Core',
     pauseTitle: 'BATTLE PAUSED',
     resume: 'Resume',
@@ -362,10 +418,14 @@ export const en: GameCopy = {
     promotedToast: 'Rank Promoted!',
     raritySlotsHint: '1 active unit per rarity · Unowned tiers fall back downward with Barracks Elite Boost (+15% / +35%).',
     swapBtn: 'Swap In',
+    swapInBriefingHint: 'Tap DEPLOY to swap active battle units in Battle Briefing.',
+    codexClaim: 'Claim',
+    codexClaimed: 'Done',
     slotLockedHint: 'Locked',
     barracksOddsShort: '50g: 65W/28B/7P · 100g: 10W/55B/30P/5G · 250g: 45P/55G',
     hp: 'HP',
     atk: 'ATK',
+    heal: 'HEAL',
     rng: 'RNG',
   },
   armory: {
@@ -373,20 +433,20 @@ export const en: GameCopy = {
     subtitle: 'Drop C/B/A/S base frames — store duplicates to manually promote in Squad',
     singlePull: '1x Drop',
     tenPull: '10x Drop',
-    pityEpic: 'Epic+ Pity',
-    pityLegend: 'Legendary Pity',
-    softPityActive: 'Soft Pity Ramp Active (Pull 18+)',
-    firstGoldBoostActive: '1st Gold Boost Active (~30% in 1–10 · ~60% in 11–19)',
+    pityEpic: 'Epic+ Pity (25)',
+    pityLegend: 'Legendary Pity (50)',
+    softPityActive: 'Gold Soft Pity Active (Pull 36+: +6.5%/pull)',
+    epicSoftPityActive: 'Epic+ Soft Pity Active (Pull 18+: +10%/pull)',
+    firstGoldBoostActive: '50-Pull Hard Pity · Unowned Legendary Guaranteed',
     oddsBtn: 'Drop Rates',
     oddsTitle: 'Official Requisition Rates',
     oddsLines: [
       'No 10-pull discount: 1x = 120 Crystals, 10x = 1,200 Crystals (shared pity).',
-      'Base Frames Only: Supply drops always issue C / B / A / S base frames. Duplicates are marked OWNED and stored as +1 Rank Card.',
-      'Manual Promotion in Squad: Open Squad to manually promote units (C→C+→C++, B→B+→B++, A→A+→A++, S→SS→SSS) for +18% / +40% stats & +12% ATK SPD at Max Rank.',
-      'First Legendary Boost: ~30% chance within Pulls 1–10 (3.5%/pull), ~60% across Pulls 11–19 (19.5%/pull), 100% hard pity at Pull 30.',
-      '2nd Legendary Onward: 1.8% base (Pulls 1–17), +8.0%/pull soft pity from Pull 18, 100% hard pity at Pull 30.',
-      '10-Pull Epic+ Pity & Unowned Guarantee: Guaranteed Epic+ every 10 pulls; guaranteed unowned Legendary until all 3 are unlocked.',
-      'Bonus Coins & Overflow Refund: Every pull grants bonus Coins (60/120/250/500). Duplicates beyond Max Rank convert into high Coins + Crystal refunds!',
+      'Base Drop Rates: 58.0% Common (White), 37.0% Rare (Blue), 4.2% Epic (Purple), 0.8% Legendary (Gold).',
+      '25-Pull Epic+ Pity: Soft pity ramps +10%/pull from Pull 18; guaranteed Epic+ at Pull 25.',
+      '50-Pull Legendary Pity: Soft pity ramps +6.5%/pull from Pull 36; 100% guaranteed unowned Legendary at Pull 50 (until all 3 unlocked).',
+      'Base Frames & Manual Promotion: Duplicates are stored as +1 Rank Card to manually promote in Squad (C→C++ / B→B++ / A→A++ / S→SSS) for +18% / +40% stats & +12% ATK SPD.',
+      'Bonus Coins & Overflow Refund: Every pull grants bonus Coins (60/120/250/500). Overflow copies beyond Max Rank convert into high Coins + Crystal refunds.',
     ],
     newUnit: 'NEW UNIT',
     ownedDuplicate: 'OWNED',
@@ -396,6 +456,11 @@ export const en: GameCopy = {
     pullBonusCoins: 'Bonus',
     closeResult: 'Confirm',
     notEnoughCrystals: 'Not enough Crystals — visit Shop or earn from Feats.',
+    spotlightEpicTitle: 'EPIC REQUISITION',
+    spotlightLegendTitle: 'LEGENDARY TITAN',
+    spotlightNext: 'Next Reveal',
+    spotlightContinue: 'View Drop Summary',
+    spotlightSkip: 'Skip',
   },
   metaGuide: {
     badge: 'Commander Guide',
@@ -532,10 +597,31 @@ export const en: GameCopy = {
   settings: {
     title: 'Command Settings',
     language: 'Language',
+    audioThemeLabel: 'Music & SFX Pack',
+    audioThemes: {
+      foundry: {
+        name: 'Iron Foundry Brass',
+        desc: 'War horns · Anvil march · Dieselpunk grit',
+      },
+      jazz: {
+        name: 'Steam Harbor Jazz',
+        desc: 'Warm Rhodes · Muted trumpet · Smooth noir',
+      },
+      synth: {
+        name: 'Tactical Synthwave',
+        desc: 'Crisp pulse lead · Climbing hex pops',
+      },
+    },
+    previewSceneLabel: 'BGM Audition',
+    previewScenes: { lobby: 'Lobby', battle: 'Battle', overclock: 'Overclock' },
+    previewSfxLabel: 'SFX Audition',
+    previewSfx: { flip: 'Flip', coin: 'Coin', boom: 'Blast', legendary: 'Gold', victory: 'Win' },
     sfxVolume: 'SFX Volume',
     bgmVolume: 'Music Volume',
     muteAll: 'Mute Audio',
     haptics: 'Haptic Feedback',
+    previewHapticsLabel: 'Haptic Test',
+    previewHaptics: { selection: 'Tick', heavy: 'Heavy', warning: 'Alert', celebration: 'Jackpot' },
     replayTutorial: 'Replay Stage 1 Guide',
     removeAds: 'Remove All Ads ($4.99 Sim)',
     removeAdsOwned: 'Ad-Free Active',
@@ -550,6 +636,26 @@ export const en: GameCopy = {
     adComplete: 'Reward Granted!',
     purchaseTitle: 'Simulated Purchase Complete',
     purchaseDone: 'Items added to your local Citadel.',
+  },
+  rewardPopup: {
+    title: 'REWARD CLAIMED',
+    claimBtn: 'Awesome!',
+    itemsClaimedPrefix: 'Collected',
+    itemsClaimedSuffix: 'rewards in total',
+    sources: {
+      checkin: '7-Day Check-In',
+      starterGift: 'Starter Gift',
+      task: 'Newbie Mission',
+      tasksAll: 'All Newbie Missions',
+      achievement: 'Achievement Reward',
+      achievementsAll: 'All Achievements',
+      chest: 'Daily Supply Chest',
+      codex: 'Iron Codex Milestone',
+      rank: 'Military Rank Milestone',
+      level: 'Core Reactor Milestone',
+      monthly: 'Monthly Pass Daily',
+      levelFund: 'Reactor Level Fund',
+    },
   },
   units: {
     trench_warden: { name: 'Trench Warden', role: 'Melee · Heavy shield (-25% ranged dmg)' },
