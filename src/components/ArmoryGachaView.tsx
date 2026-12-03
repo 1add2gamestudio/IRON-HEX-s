@@ -1,5 +1,6 @@
 import { Info, X } from 'lucide-react';
 import { useState } from 'react';
+import { FEATURES } from '../config/features';
 import { getNextEpicRate, getNextLegendaryRate } from '../core/gacha';
 import { GACHA_CONFIG } from '../data/shop';
 import { getUnitRankLabel } from '../data/units';
@@ -181,13 +182,15 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
       {notice && (
         <div className="comic-panel rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
           <span className="text-rose-300">{notice}</span>
-          <button
-            type="button"
-            onClick={onGoShop}
-            className="comic-btn-hazard px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer"
-          >
-            {copy.nav.shop}
-          </button>
+          {FEATURES.ENABLE_IAP && (
+            <button
+              type="button"
+              onClick={onGoShop}
+              className="comic-btn-hazard px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer"
+            >
+              {copy.nav.shop}
+            </button>
+          )}
         </div>
       )}
 

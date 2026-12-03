@@ -244,115 +244,114 @@ function assignCostAndIntent(
   const variant = (stageId - 1) % 5;
   const starterMine = getStarterMineSpec(stageId);
 
-  // Guaranteed per-stage starter mine (varies by stage so mines aren't always in the same spot!)
+  // Mine #1 (Guaranteed Starter 50g Mine right beside each Keep terrace; rotates by stage)
   if (absR === starterMine.rAbs && col === starterMine.col) {
     return { cost: 50, intent: 'mine', fixedMine: true };
   }
 
-  // Row ±7: inner base flanks
+  // Mine #2 (Scarce Mid-Flank Rich 100g Mine — strictly ONE per half-map on alternating wings,
+  // forcing players to chain-route either West or East to claim their second economy node!)
+  if (absR === 3) {
+    const flankMineCol = variant % 2 === 0 ? -3 : 2;
+    if (col === flankMineCol) {
+      return { cost: 100, intent: 'mine' };
+    }
+  }
+
+  // Mine #3 (Contested Midline Apex Mine — ONLY on Slag Atoll or variants 2 & 4 -> strictly 2–3 mines per side!)
+  if (
+    r === 0 &&
+    absC === 3 &&
+    (topology === 'slag_atoll' || variant === 2 || variant === 4)
+  ) {
+    return { cost: stageId >= 11 ? 250 : 100, intent: 'mine' };
+  }
+
+  // Row ±7: inner Keep guard wings (50g defensive Turret on opposite wing of starter mine, Barracks on other)
   if (absR === 7) {
     if (col === -2) return { cost: 50, intent: variant === 1 ? 'tower' : 'barracks' };
     if (col === 1) return { cost: 50, intent: variant === 0 ? 'tower' : 'barracks' };
     return { cost: 50, intent: 'barracks' };
   }
 
-  // Row ±6: immediate frontline ring
+  // Row ±6: immediate staging ring (left/right 50g Barracks + central Keep Gatehouse Turret + outer flank Mystery)
   if (absR === 6) {
     if (col === -1 || col === 1) return { cost: 50, intent: 'barracks' };
     if (col === 0) return { cost: 50, intent: stageId >= 2 ? 'tower' : 'barracks' };
     if (absC === 2) {
-      if (variant === 3 && col === 2) return { cost: 50, intent: 'mine' };
-      return col < 0 ? { cost: 25, intent: 'mystery' } : { cost: 50, intent: 'mine' };
+      return col < 0 ? { cost: 25, intent: 'mystery' } : { cost: 50, intent: 'barracks' };
     }
     return { cost: 25, intent: 'mystery' };
   }
 
-  // Row ±5: secondary expansion belt
+  // Row ±5: secondary advance corridor (chokepoint Turret center-right, 50g/100g Barracks wings, outer Mystery)
   if (absR === 5) {
     if (col <= -3 || col >= 2) return { cost: 25, intent: 'mystery' };
-    if ((variant === 1 && col === -2) || (variant === 4 && col === 1)) {
-      return { cost: 100, intent: 'mine' };
-    }
+    if (col === 0) return { cost: 50, intent: 'tower' };
     if (col === -2 || col === 1) return { cost: stageId >= 3 ? 100 : 50, intent: 'barracks' };
-    if (col === -1) return { cost: 50, intent: variant === 2 ? 'tower' : 'mine' };
-    return { cost: 50, intent: 'tower' };
+    return { cost: 50, intent: 'barracks' };
   }
 
-  // Row ±4: chokepoint / bridgehead fortifications
+  // Row ±4: chokepoint & bridgehead fortifications (clear Turret bunkers guarding narrows + Barracks lanes)
   if (absR === 4) {
     if (absC >= 4) return { cost: 25, intent: 'mystery' };
     if (topology === 'twin_gantry') {
       if (absC === 2) return { cost: 50, intent: 'tower' };
-      if (absC === 3) return { cost: 100, intent: variant % 2 === 0 ? 'barracks' : 'mine' };
+      return { cost: 100, intent: 'barracks' };
     }
-    if (absC === 3) return { cost: 50, intent: 'mine' };
     if (col === 0) return { cost: 50, intent: 'tower' };
+    if (absC === 3) return { cost: 50, intent: 'tower' };
     if (absC === 1) return { cost: stageId >= 3 ? 100 : 50, intent: 'barracks' };
-    return { cost: 50, intent: variant === 2 ? 'mine' : 'barracks' };
+    return { cost: 100, intent: 'barracks' };
   }
 
-  // Row ±3: mid-battlefield tactical line
+  // Row ±3: mid-battlefield tactical wing (non-mine slots form clear Elite Barracks + central Bunker Turret)
   if (absR === 3) {
     if (col <= -4 || col >= 3) return { cost: 25, intent: 'mystery' };
-    if (col === -3 || col === 2) {
-      return { cost: 100, intent: (variant === 0 || variant === 3) ? 'mine' : 'barracks' };
-    }
-    if (col === -2 || col === 1) return { cost: 100, intent: 'barracks' };
     if (col === -1) return { cost: 50, intent: 'tower' };
-    return { cost: 50, intent: variant === 1 ? 'mine' : 'barracks' };
+    if (col === -3 || col === 2 || col === -2 || col === 1) {
+      return { cost: 100, intent: 'barracks' };
+    }
+    return { cost: 50, intent: 'barracks' };
   }
 
-  // Row ±2: forward push belt
+  // Row ±2: forward push belt (flank Bastion Turrets at ±2, Elite 100g Barracks on assault lanes)
   if (absR === 2) {
     if (absC >= 4) return { cost: 25, intent: 'mystery' };
-    if (absC === 3) {
-      return { cost: 100, intent: topology === 'slag_atoll' ? 'mine' : 'barracks' };
-    }
     if (absC === 2) return { cost: 50, intent: 'tower' };
     if (col === 0) return { cost: stageId >= 4 ? 100 : 50, intent: 'barracks' };
-    return { cost: 100, intent: variant === 4 ? 'mine' : 'barracks' };
+    return { cost: 100, intent: 'barracks' };
   }
 
-  // Row ±1: high-value contested flanks
+  // Row ±1: high-value contested frontline pads (250g Titan Barracks on wings, Turret anchor on center)
   if (absR === 1) {
     if (col <= -4 || col >= 4) return { cost: 25, intent: 'mystery' };
+    if (col === 0) return { cost: 50, intent: 'tower' };
     if (col === -3 || col === 2) {
-      return {
-        cost: stageId >= 4 ? 250 : 100,
-        intent: topology === 'slag_atoll' ? 'mine' : 'barracks',
-      };
+      return { cost: stageId >= 4 ? 250 : 100, intent: 'barracks' };
     }
-    if (col === -2 || col === 1) return { cost: 100, intent: 'barracks' };
-    if (col === -1) return { cost: 100, intent: variant % 2 === 1 ? 'mine' : 'barracks' };
-    return { cost: 50, intent: 'tower' };
+    return { cost: 100, intent: 'barracks' };
   }
 
-  // Midline row 0: grand contested apex objectives
+  // Midline row 0: grand contested apex objectives (250g Titan Barracks apex + Strait Watchtowers)
   if (r === 0) {
     if (col === 0) {
-      return {
-        cost: stageId >= 4 ? 250 : 100,
-        intent: variant === 3 ? 'mine' : 'barracks',
-      };
+      return { cost: stageId >= 4 ? 250 : 100, intent: 'barracks' };
     }
     if (absC === 1) {
-      return {
-        cost: 100,
-        intent: variant === 4 ? 'mine' : 'barracks',
-      };
+      return { cost: 100, intent: 'barracks' };
     }
     if (absC === 2) {
       if (topology === 'twin_gantry' || topology === 'slag_atoll') {
-        return {
-          cost: stageId >= 4 ? 250 : 100,
-          intent: topology === 'slag_atoll' ? 'mine' : 'barracks',
-        };
+        return { cost: stageId >= 4 ? 250 : 100, intent: 'barracks' };
       }
       return { cost: 50, intent: 'tower' };
     }
     if (absC === 3) {
-      if (topology === 'dreadnought_citadel') return { cost: 250, intent: 'barracks' };
-      return { cost: 100, intent: variant === 2 ? 'mine' : 'barracks' };
+      return {
+        cost: topology === 'dreadnought_citadel' || stageId >= 6 ? 250 : 100,
+        intent: 'barracks',
+      };
     }
     return { cost: 25, intent: 'mystery' };
   }

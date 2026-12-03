@@ -1,6 +1,6 @@
 export type Locale = 'zh' | 'en';
 
-export type AudioTheme = 'foundry' | 'jazz' | 'synth';
+export type AudioTheme = 'foundry';
 
 export type Faction = 'player' | 'enemy' | 'neutral';
 

@@ -1,3 +1,4 @@
+import { FEATURES } from '../config/features';
 import { getDailyBlackMarketOffers, todayStamp } from '../core/metaRules';
 import { COIN_EXCHANGE_OFFERS, GACHA_CONFIG, LEVEL_FUND_REWARDS, SHOP_PRODUCTS } from '../data/shop';
 import { getUnitRankLabel, MAX_UNIT_RANK, UNITS } from '../data/units';
@@ -35,7 +36,7 @@ export function ShopView({
   return (
     <div className="h-full overflow-y-auto px-3 pb-[calc(92px+var(--safe-bottom))] pt-2 space-y-4">
       <div className="comic-panel rounded-xl px-3 py-2 text-[11px] text-amber-200/95">
-        {copy.shop.simNotice}
+        {FEATURES.ENABLE_IAP ? copy.shop.simNotice : copy.shop.freeLaunchNotice}
       </div>
 
       {/* Daily Black Market Direct-Buy (Epic / Legendary Crystal Sink) */}
@@ -111,123 +112,127 @@ export function ShopView({
         </div>
       </div>
 
-      {/* Special Bundles & Passes (Simulated Purchases) */}
-      <div className="space-y-2.5">
-        {SHOP_PRODUCTS.filter((p) => p.kind !== 'crystals').map((prod) => {
-          const text = copy.shop.products[prod.id];
-          const owned =
-            (prod.kind === 'starter' && save.purchasedStarterPack) ||
-            (prod.kind === 'no_ads' && save.noAdsPurchased) ||
-            (prod.kind === 'level_fund' && save.levelFundPurchased);
+      {FEATURES.ENABLE_IAP && (
+        <>
+          {/* Special Bundles & Passes (Simulated Purchases) */}
+          <div className="space-y-2.5">
+            {SHOP_PRODUCTS.filter((p) => p.kind !== 'crystals').map((prod) => {
+              const text = copy.shop.products[prod.id];
+              const owned =
+                (prod.kind === 'starter' && save.purchasedStarterPack) ||
+                (prod.kind === 'no_ads' && save.noAdsPurchased) ||
+                (prod.kind === 'level_fund' && save.levelFundPurchased);
 
-          return (
-            <div key={prod.id} className="comic-panel-brass rounded-xl p-3 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+              return (
+                <div key={prod.id} className="comic-panel-brass rounded-xl p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-white">{text.name}</span>
+                        <span className="text-[10px] font-mono text-amber-300">{copy.shop.simBadge}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{text.desc}</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={owned}
+                      onClick={() => {
+                        audioEngine.play('victory');
+                        hapticsEngine.trigger('success');
+                        onSimulateBuy(prod.id);
+                      }}
+                      className={`px-3 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer ${
+                        owned
+                          ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 cursor-default'
+                          : 'comic-btn-hazard'
+                      }`}
+                    >
+                      {owned ? copy.shop.owned : prod.priceUsd}
+                    </button>
+                  </div>
+
+                  {prod.kind === 'monthly' && monthlyActive && (
+                    <button
+                      type="button"
+                      disabled={!canClaimMonthly}
+                      onClick={() => {
+                        audioEngine.play('coin');
+                        onClaimMonthlyDaily();
+                      }}
+                      className={`w-full py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                        canClaimMonthly ? 'comic-btn-hazard' : 'bg-slate-800 text-slate-400 cursor-default'
+                      }`}
+                    >
+                      {canClaimMonthly ? copy.shop.claimDailyMonthly : copy.shop.monthlyActive}
+                    </button>
+                  )}
+
+                  {prod.kind === 'level_fund' && save.levelFundPurchased && (
+                    <div className="grid grid-cols-5 gap-1.5 pt-1">
+                      {LEVEL_FUND_REWARDS.map((f) => {
+                        const claimed = save.claimedLevelFundLevels.includes(f.level);
+                        const ready = save.keepLevel >= f.level && !claimed;
+                        return (
+                          <button
+                            key={f.level}
+                            type="button"
+                            disabled={!ready}
+                            onClick={() => {
+                              audioEngine.play('coin');
+                              onClaimLevelFund(f.level);
+                            }}
+                            className={`py-1 rounded text-[10px] font-bold tabular-nums cursor-pointer ${
+                              ready
+                                ? 'bg-amber-400 text-[#090D0F]'
+                                : claimed
+                                  ? 'bg-emerald-950/60 text-emerald-300'
+                                  : 'bg-[#0E1519] text-slate-500'
+                            }`}
+                          >
+                            Lv.{f.level} {claimed ? '✓' : `+${f.crystals}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Crystal Recharge Tiers */}
+          <div className="grid grid-cols-2 gap-2.5">
+            {SHOP_PRODUCTS.filter((p) => p.kind === 'crystals').map((prod) => {
+              const text = copy.shop.products[prod.id];
+              return (
+                <div key={prod.id} className="comic-panel rounded-xl p-3 flex flex-col justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-white">{text.name}</span>
-                    <span className="text-[10px] font-mono text-amber-300">{copy.shop.simBadge}</span>
+                    <CrystalIcon className="w-6 h-6" />
+                    <div>
+                      <div className="text-xs font-bold text-white">{text.name}</div>
+                      <div className="text-[11px] font-mono text-cyan-300 tabular-nums">
+                        +{prod.reward.crystals}
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{text.desc}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.play('coin');
+                      hapticsEngine.trigger('medium');
+                      onSimulateBuy(prod.id);
+                    }}
+                    className="comic-btn-hazard w-full py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
+                  >
+                    {prod.priceUsd} · {copy.shop.simBadge}
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  disabled={owned}
-                  onClick={() => {
-                    audioEngine.play('victory');
-                    hapticsEngine.trigger('success');
-                    onSimulateBuy(prod.id);
-                  }}
-                  className={`px-3 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer ${
-                    owned
-                      ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 cursor-default'
-                      : 'comic-btn-hazard'
-                  }`}
-                >
-                  {owned ? copy.shop.owned : prod.priceUsd}
-                </button>
-              </div>
-
-              {prod.kind === 'monthly' && monthlyActive && (
-                <button
-                  type="button"
-                  disabled={!canClaimMonthly}
-                  onClick={() => {
-                    audioEngine.play('coin');
-                    onClaimMonthlyDaily();
-                  }}
-                  className={`w-full py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                    canClaimMonthly ? 'comic-btn-hazard' : 'bg-slate-800 text-slate-400 cursor-default'
-                  }`}
-                >
-                  {canClaimMonthly ? copy.shop.claimDailyMonthly : copy.shop.monthlyActive}
-                </button>
-              )}
-
-              {prod.kind === 'level_fund' && save.levelFundPurchased && (
-                <div className="grid grid-cols-5 gap-1.5 pt-1">
-                  {LEVEL_FUND_REWARDS.map((f) => {
-                    const claimed = save.claimedLevelFundLevels.includes(f.level);
-                    const ready = save.keepLevel >= f.level && !claimed;
-                    return (
-                      <button
-                        key={f.level}
-                        type="button"
-                        disabled={!ready}
-                        onClick={() => {
-                          audioEngine.play('coin');
-                          onClaimLevelFund(f.level);
-                        }}
-                        className={`py-1 rounded text-[10px] font-bold tabular-nums cursor-pointer ${
-                          ready
-                            ? 'bg-amber-400 text-[#090D0F]'
-                            : claimed
-                              ? 'bg-emerald-950/60 text-emerald-300'
-                              : 'bg-[#0E1519] text-slate-500'
-                        }`}
-                      >
-                        Lv.{f.level} {claimed ? '✓' : `+${f.crystals}`}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Crystal Recharge Tiers */}
-      <div className="grid grid-cols-2 gap-2.5">
-        {SHOP_PRODUCTS.filter((p) => p.kind === 'crystals').map((prod) => {
-          const text = copy.shop.products[prod.id];
-          return (
-            <div key={prod.id} className="comic-panel rounded-xl p-3 flex flex-col justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CrystalIcon className="w-6 h-6" />
-                <div>
-                  <div className="text-xs font-bold text-white">{text.name}</div>
-                  <div className="text-[11px] font-mono text-cyan-300 tabular-nums">
-                    +{prod.reward.crystals}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  audioEngine.play('coin');
-                  hapticsEngine.trigger('medium');
-                  onSimulateBuy(prod.id);
-                }}
-                className="comic-btn-hazard w-full py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
-              >
-                {prod.priceUsd} · {copy.shop.simBadge}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       {/* Crystal -> Coin Exchange */}
       <div className="space-y-2">

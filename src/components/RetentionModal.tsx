@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { FEATURES } from '../config/features';
 import { canCheckInToday, getCurrentRankIndex, todayStamp } from '../core/metaRules';
 import { WHEEL_SLICES } from '../data/rewards';
 import type { GameCopy } from '../i18n/en';
@@ -82,7 +83,7 @@ export function RetentionModal(props: RetentionModalProps) {
   const chestRemMin = Math.max(1, Math.ceil((save.dailyChestReadyAt - now) / 60000));
   const checkInReady = canCheckInToday(save, now);
   const freeSpinReady = save.dailyWheelDate !== today;
-  const adSpinReady = save.dailyWheelAdUsedDate !== today;
+  const adSpinReady = FEATURES.ENABLE_ADS && save.dailyWheelAdUsedDate !== today;
   const curRank = getCurrentRankIndex(save.trophies);
 
   const tabLabels: Record<RetentionTab, string> = {

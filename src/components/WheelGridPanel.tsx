@@ -1,3 +1,4 @@
+import { FEATURES } from '../config/features';
 import { WHEEL_SLICES } from '../data/rewards';
 import type { GameCopy } from '../i18n/en';
 import { audioEngine } from '../platform/audio';
@@ -189,7 +190,7 @@ export function WheelGridPanel({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className={FEATURES.ENABLE_ADS ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1'}>
         <ForgedActionBtn
           ready={freeSpinReady && !isSpinning}
           claimed={!freeSpinReady && !isSpinning}
@@ -200,32 +201,34 @@ export function WheelGridPanel({
           onClick={() => onSpin(false)}
           onClaimedClick={handleDismiss}
         />
-        <button
-          type="button"
-          disabled={isSpinning}
-          onClick={() => {
-            if (adSpinReady) onSpin(true);
-            else handleDismiss();
-          }}
-          className={`w-full py-2.5 px-2 text-xs font-black tracking-wide flex items-center justify-center gap-1 ${
-            isSpinning
-              ? 'comic-btn-locked cursor-wait'
-              : adSpinReady
-                ? 'comic-btn-steel text-amber-200 cursor-pointer'
-                : 'comic-btn-stamped cursor-pointer hover:brightness-110 active:translate-y-0.5'
-          }`}
-        >
-          {!adSpinReady && !isSpinning && (
-            <span className="relative z-10 text-emerald-300">✓</span>
-          )}
-          <span className="relative z-10">
-            {isSpinning
-              ? copy.retention.wheelSpinning
-              : adSpinReady
-                ? copy.retention.wheelSpinAd
-                : copy.retention.wheelDone}
-          </span>
-        </button>
+        {FEATURES.ENABLE_ADS && (
+          <button
+            type="button"
+            disabled={isSpinning}
+            onClick={() => {
+              if (adSpinReady) onSpin(true);
+              else handleDismiss();
+            }}
+            className={`w-full py-2.5 px-2 text-xs font-black tracking-wide flex items-center justify-center gap-1 ${
+              isSpinning
+                ? 'comic-btn-locked cursor-wait'
+                : adSpinReady
+                  ? 'comic-btn-steel text-amber-200 cursor-pointer'
+                  : 'comic-btn-stamped cursor-pointer hover:brightness-110 active:translate-y-0.5'
+            }`}
+          >
+            {!adSpinReady && !isSpinning && (
+              <span className="relative z-10 text-emerald-300">✓</span>
+            )}
+            <span className="relative z-10">
+              {isSpinning
+                ? copy.retention.wheelSpinning
+                : adSpinReady
+                  ? copy.retention.wheelSpinAd
+                  : copy.retention.wheelDone}
+            </span>
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { Lock, X } from 'lucide-react';
+import { FEATURES } from '../config/features';
 import { formatStageCode } from '../data/stages';
 import { RARITY_SLOTS, UNIT_LIST, UNITS } from '../data/units';
 import type { GameCopy } from '../i18n/en';
@@ -57,7 +58,7 @@ export function PreMatchModal({
 }: PreMatchModalProps) {
   const maxSlots = RARITY_SLOTS.length;
   const unlockedUnits = UNIT_LIST.filter((u) => save.units[u.id]?.unlocked);
-  const showLossCrate = save.consecutiveLosses >= 2;
+  const showLossCrate = FEATURES.ENABLE_ADS && save.consecutiveLosses >= 2;
   const isFirstClear = stage.id > save.highestClearedStage;
 
   return (

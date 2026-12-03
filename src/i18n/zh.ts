@@ -179,7 +179,7 @@ export const zh: GameCopy = {
     overflowRefund: '满阶折现',
     pullBonusCoins: '附赠',
     closeResult: '收下补给',
-    notEnoughCrystals: '水晶不足，可前往商店模拟购买或完成成就领取。',
+    notEnoughCrystals: '水晶不足，可通过通关战役、7日签到、转盘或完成成就免费获取。',
     spotlightEpicTitle: '史诗王牌降临',
     spotlightLegendTitle: '金色传奇降临',
     spotlightNext: '下一张特写',
@@ -214,6 +214,7 @@ export const zh: GameCopy = {
   },
   shop: {
     title: '军需商店',
+    freeLaunchNotice: '首发免费版：所有内容均免费开放，水晶与金币可通过战役、签到、补给箱与成就免费获取。',
     simNotice: '试玩模式：所有付费项均为本地「模拟购买」，点击即刻发放，不产生真实扣费。',
     simBadge: '模拟购买',
     buy: '购买',
@@ -321,31 +322,10 @@ export const zh: GameCopy = {
   settings: {
     title: '指挥部设置',
     language: '界面语言',
-    audioThemeLabel: '音乐音效风格',
-    audioThemes: {
-      foundry: {
-        name: '铁海挽歌 · 史诗交响',
-        desc: '圆号主旋律 · 沉郁弦乐 · 铁海悲壮进行曲',
-      },
-      jazz: {
-        name: '暗海潜航 · 铁甲谍战',
-        desc: '深海声纳 · 孤寂弱音号 · 冷峻潜航压迫感',
-      },
-      synth: {
-        name: '余烬焦土 · 暗黑战鼓',
-        desc: '厚重暗黑低音 · 重型战鼓 · 硬核战术张力',
-      },
-    },
-    previewSceneLabel: '试听背景音乐',
-    previewScenes: { lobby: '大厅', battle: '战斗', overclock: '超频' },
-    previewSfxLabel: '试听音效',
-    previewSfx: { flip: '翻砖', coin: '金币', boom: '炮爆', legendary: '出金', victory: '胜利' },
     sfxVolume: '音效音量',
     bgmVolume: '背景音乐',
     muteAll: '全部静音',
     haptics: '触觉震动反馈',
-    previewHapticsLabel: '试震手感',
-    previewHaptics: { selection: '轻拨', heavy: '重击', warning: '警示', celebration: '出金' },
     replayTutorial: '重新观看首局新手引导',
     removeAds: '付费去除所有广告（$4.99 模拟）',
     removeAdsOwned: '已永久去除所有广告',

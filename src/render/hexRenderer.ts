@@ -173,16 +173,41 @@ export function drawHexTileBase(
     ctx.stroke();
   }
 
-  // Raised inner steel bevel rim
+  // Raised inner steel bevel rim — intent-coded on unrevealed sites so Mine / Turret / Barracks lanes read at a glance
   traceHexPath(ctx, 0, 0, rx * 0.88, ry * 0.88);
-  ctx.strokeStyle = isPlayer
-    ? tile.revealed
-      ? 'rgba(196, 248, 178, 0.48)'
-      : 'rgba(134, 239, 172, 0.30)'
-    : tile.revealed
-      ? 'rgba(255, 192, 120, 0.48)'
-      : 'rgba(252, 165, 165, 0.26)';
-  ctx.lineWidth = tile.revealed ? 1.8 : 1.3;
+  if (tile.revealed) {
+    ctx.strokeStyle = isPlayer ? 'rgba(196, 248, 178, 0.48)' : 'rgba(255, 192, 120, 0.48)';
+    ctx.lineWidth = 1.8;
+  } else if (tile.intent === 'mine') {
+    // Scarce gold veins gleam with burnished amber rim across the map so players can plot routes to them
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+    ctx.fill();
+    ctx.strokeStyle = isPlayer ? 'rgba(250, 204, 21, 0.82)' : 'rgba(251, 191, 36, 0.56)';
+    ctx.lineWidth = 2.0;
+  } else if (tile.intent === 'tower') {
+    // Chokepoint sentry bunkers carry crisp steel-cyan fortification bevel
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = isPlayer ? 'rgba(56, 189, 248, 0.68)' : 'rgba(125, 211, 252, 0.36)';
+    ctx.lineWidth = 1.7;
+  } else if (tile.intent === 'barracks' && tile.cost >= 100) {
+    // Elite 100g / 250g assault barracks highlight with bold tactical trim
+    ctx.strokeStyle =
+      tile.cost >= 250
+        ? isPlayer
+          ? 'rgba(253, 224, 71, 0.72)'
+          : 'rgba(251, 146, 60, 0.48)'
+        : isPlayer
+          ? 'rgba(110, 231, 183, 0.54)'
+          : 'rgba(252, 165, 165, 0.34)';
+    ctx.lineWidth = tile.cost >= 250 ? 1.8 : 1.5;
+  } else if (tile.intent === 'mystery') {
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+    ctx.lineWidth = 1.2;
+  } else {
+    ctx.strokeStyle = isPlayer ? 'rgba(134, 239, 172, 0.34)' : 'rgba(252, 165, 165, 0.26)';
+    ctx.lineWidth = 1.3;
+  }
   ctx.stroke();
 
   // Corner iron bolts
@@ -565,13 +590,13 @@ function drawUnrevealedEmblem(
   const isEnemyTile = tile.owner === 'enemy';
 
   if (isEnemyTile) {
-    ctx.globalAlpha = 0.52;
+    ctx.globalAlpha = tile.intent === 'mine' ? 0.62 : 0.5;
   } else if (!isFrontierPlayer) {
-    // Locked deeper hexes (not adjacent to any built structure yet) stay noticeably dimmed
-    ctx.globalAlpha = 0.4;
+    // Locked deeper hexes stay dimmed, while scarce Gold Mines stay slightly brighter so players can plot routes toward them
+    ctx.globalAlpha = tile.intent === 'mine' ? 0.56 : 0.42;
   } else if (!canFlip) {
     // Active frontier ring tile (adjacent to a player building, waiting for enough gold)
-    ctx.globalAlpha = 0.94;
+    ctx.globalAlpha = 0.96;
   }
 
   if (isMystery) {
@@ -616,48 +641,104 @@ function drawUnrevealedEmblem(
     return;
   }
 
-  // Priced buildable site emblem over Red or Green faction hex deck
-  const plateW = scale * 1.06;
-  const plateH = scale * 0.94;
-  ctx.fillStyle = canFlip
-    ? 'rgba(28, 22, 10, 0.86)'
-    : isEnemyTile
-      ? 'rgba(34, 12, 10, 0.62)'
-      : isFrontierPlayer
-        ? 'rgba(12, 30, 18, 0.8)'
-        : 'rgba(10, 16, 14, 0.58)';
-  ctx.strokeStyle = canFlip
-    ? '#FACC15'
-    : isEnemyTile
-      ? 'rgba(248, 113, 113, 0.4)'
-      : isFrontierPlayer
-        ? 'rgba(134, 239, 172, 0.78)'
-        : 'rgba(148, 163, 184, 0.28)';
-  ctx.lineWidth = canFlip ? 1.9 : isFrontierPlayer ? 1.5 : 1.1;
+  // Distinct color-coded & shape-coded site emblems:
+  // - Mine: warm burnished gold ore crest (high-value scarce economy beacon)
+  // - Tower: chamfered octagonal steel-cyan bunker plate (chokepoint defense)
+  // - Barracks: armored faction war-plate (with gold corner pips on 100g/250g elite tiers)
+  const isMine = tile.intent === 'mine';
+  const isTower = tile.intent === 'tower';
+  const plateW = scale * (isMine ? 1.12 : 1.06);
+  const plateH = scale * (isMine ? 0.98 : 0.94);
+
+  if (isMine) {
+    ctx.fillStyle = canFlip
+      ? 'rgba(56, 36, 4, 0.92)'
+      : isEnemyTile
+        ? 'rgba(54, 26, 8, 0.78)'
+        : 'rgba(42, 28, 6, 0.86)';
+    ctx.strokeStyle = canFlip ? '#FDE047' : isFrontierPlayer ? '#FACC15' : '#D97706';
+  } else if (isTower) {
+    ctx.fillStyle = canFlip
+      ? 'rgba(8, 36, 56, 0.9)'
+      : isEnemyTile
+        ? 'rgba(34, 16, 20, 0.72)'
+        : 'rgba(10, 28, 44, 0.84)';
+    ctx.strokeStyle = canFlip
+      ? '#38BDF8'
+      : isEnemyTile
+        ? 'rgba(248, 113, 113, 0.48)'
+        : isFrontierPlayer
+          ? '#7DD3FC'
+          : 'rgba(56, 189, 248, 0.55)';
+  } else {
+    ctx.fillStyle = canFlip
+      ? 'rgba(20, 34, 14, 0.9)'
+      : isEnemyTile
+        ? 'rgba(38, 12, 10, 0.68)'
+        : isFrontierPlayer
+          ? 'rgba(12, 32, 20, 0.84)'
+          : 'rgba(12, 20, 16, 0.64)';
+    ctx.strokeStyle = canFlip
+      ? tile.cost >= 100
+        ? '#FACC15'
+        : '#4ADE80'
+      : isEnemyTile
+        ? 'rgba(248, 113, 113, 0.42)'
+        : isFrontierPlayer
+          ? tile.cost >= 100
+            ? 'rgba(250, 204, 21, 0.82)'
+            : 'rgba(134, 239, 172, 0.82)'
+          : tile.cost >= 250
+            ? 'rgba(250, 204, 21, 0.48)'
+            : 'rgba(148, 163, 184, 0.34)';
+  }
+
+  ctx.lineWidth = canFlip ? 2.1 : isMine ? 1.8 : isFrontierPlayer ? 1.6 : 1.2;
   ctx.beginPath();
-  ctx.roundRect(-plateW / 2, -plateH / 2, plateW, plateH, scale * 0.2);
+  if (isTower) {
+    // Chamfered bunker octagon silhouette for Sentry Turret sites
+    const hw = plateW / 2;
+    const hh = plateH / 2;
+    const ch = scale * 0.22;
+    ctx.moveTo(-hw + ch, -hh);
+    ctx.lineTo(hw - ch, -hh);
+    ctx.lineTo(hw, -hh + ch);
+    ctx.lineTo(hw, hh - ch);
+    ctx.lineTo(hw - ch, hh);
+    ctx.lineTo(-hw + ch, hh);
+    ctx.lineTo(-hw, hh - ch);
+    ctx.lineTo(-hw, -hh + ch);
+    ctx.closePath();
+  } else {
+    ctx.roundRect(-plateW / 2, -plateH / 2, plateW, plateH, scale * (isMine ? 0.26 : 0.16));
+  }
   ctx.fill();
   ctx.stroke();
 
-  const iconFg = canFlip ? '#FFF7CC' : '#E2E8F0';
-  const iconAccent =
-    tile.intent === 'mine'
+  const iconFg = isMine ? '#FEF08A' : isTower ? '#E0F2FE' : canFlip ? '#FFF7CC' : '#E2E8F0';
+  const iconAccent = isMine
+    ? canFlip
+      ? '#FDE047'
+      : '#F59E0B'
+    : isTower
       ? canFlip
-        ? '#FACC15'
-        : '#D97706'
-      : tile.intent === 'tower'
-        ? canFlip
-          ? '#38BDF8'
-          : '#60A5FA'
-        : canFlip
-          ? '#4ADE80'
-          : isEnemyTile
-            ? '#F87171'
-            : '#86EFAC';
+        ? '#38BDF8'
+        : '#60A5FA'
+      : canFlip
+        ? '#4ADE80'
+        : isEnemyTile
+          ? '#F87171'
+          : '#86EFAC';
 
-  const glyphIntent =
-    tile.intent === 'mine' || tile.intent === 'tower' ? tile.intent : 'barracks';
-  drawBuildingIntentGlyph(ctx, glyphIntent, -scale * 0.16, scale * 0.27, iconFg, iconAccent);
+  const glyphIntent = isMine ? 'mine' : isTower ? 'tower' : 'barracks';
+  drawBuildingIntentGlyph(
+    ctx,
+    glyphIntent,
+    -scale * 0.16,
+    scale * (isMine ? 0.3 : 0.27),
+    iconFg,
+    iconAccent
+  );
 
   // Price stamp right underneath emblem
   const label = String(tile.cost);
@@ -666,18 +747,26 @@ function drawUnrevealedEmblem(
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 3.0;
   ctx.strokeStyle = DIESEL_PALETTE.ink;
-  ctx.strokeText(label, 0, scale * 0.24);
-  ctx.fillStyle = canFlip ? '#FDE047' : isEnemyTile ? '#FCA5A5' : '#CBD5E1';
-  ctx.fillText(label, 0, scale * 0.24);
+  ctx.strokeText(label, 0, scale * 0.25);
+  ctx.fillStyle = canFlip
+    ? '#FDE047'
+    : isMine
+      ? '#FCD34D'
+      : isTower
+        ? '#BAE6FD'
+        : isEnemyTile
+          ? '#FCA5A5'
+          : '#CBD5E1';
+  ctx.fillText(label, 0, scale * 0.25);
 
   // Tier pips for high-tier 100g / 250g Barracks & Gold Mines so elite tiers read instantly
   if ((tile.intent === 'barracks' || tile.intent === 'mine') && tile.cost >= 100) {
     const pips = tile.cost >= 250 ? 3 : 2;
-    ctx.fillStyle = canFlip ? '#FDE047' : '#94A3B8';
+    ctx.fillStyle = canFlip || isMine ? '#FDE047' : '#CBD5E1';
     for (let i = 0; i < pips; i++) {
       const px = (i - (pips - 1) / 2) * (scale * 0.18);
       ctx.beginPath();
-      ctx.arc(px, -scale * 0.46, Math.max(1.8, scale * 0.06), 0, Math.PI * 2);
+      ctx.arc(px, -scale * 0.46, Math.max(1.9, scale * 0.064), 0, Math.PI * 2);
       ctx.fill();
     }
   }

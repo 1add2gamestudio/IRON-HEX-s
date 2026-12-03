@@ -1,4 +1,4 @@
-import type { AudioTheme, MapTopology, Rarity, UnitClass, UnitId } from '../types/game';
+import type { MapTopology, Rarity, UnitClass, UnitId } from '../types/game';
 
 export interface GameCopy {
   title: string;
@@ -170,6 +170,7 @@ export interface GameCopy {
   };
   shop: {
     title: string;
+    freeLaunchNotice: string;
     simNotice: string;
     simBadge: string;
     buy: string;
@@ -223,18 +224,10 @@ export interface GameCopy {
   settings: {
     title: string;
     language: string;
-    audioThemeLabel: string;
-    audioThemes: Record<AudioTheme, { name: string; desc: string }>;
-    previewSceneLabel: string;
-    previewScenes: { lobby: string; battle: string; overclock: string };
-    previewSfxLabel: string;
-    previewSfx: { flip: string; coin: string; boom: string; legendary: string; victory: string };
     sfxVolume: string;
     bgmVolume: string;
     muteAll: string;
     haptics: string;
-    previewHapticsLabel: string;
-    previewHaptics: { selection: string; heavy: string; warning: string; celebration: string };
     replayTutorial: string;
     removeAds: string;
     removeAdsOwned: string;
@@ -455,7 +448,7 @@ export const en: GameCopy = {
     overflowRefund: 'MAX REFUND',
     pullBonusCoins: 'Bonus',
     closeResult: 'Confirm',
-    notEnoughCrystals: 'Not enough Crystals — visit Shop or earn from Feats.',
+    notEnoughCrystals: 'Not enough Crystals — earn more from campaigns, 7-day check-in, wheel & feats.',
     spotlightEpicTitle: 'EPIC REQUISITION',
     spotlightLegendTitle: 'LEGENDARY TITAN',
     spotlightNext: 'Next Reveal',
@@ -490,6 +483,7 @@ export const en: GameCopy = {
   },
   shop: {
     title: 'Quartermaster Shop',
+    freeLaunchNotice: 'Free Launch Edition: Earn Crystals & Coins freely from campaigns, check-ins, supply chests & feats.',
     simNotice: 'Preview Mode: All purchases are simulated locally at no charge.',
     simBadge: 'Simulated Purchase',
     buy: 'Buy',
@@ -597,31 +591,10 @@ export const en: GameCopy = {
   settings: {
     title: 'Command Settings',
     language: 'Language',
-    audioThemeLabel: 'Music & SFX Pack',
-    audioThemes: {
-      foundry: {
-        name: 'Iron Foundry Anthem',
-        desc: 'War horns · Symphonic strings · Tragic march',
-      },
-      jazz: {
-        name: 'Abyssal Ironclad',
-        desc: 'Sonar pulse · Brooding brass · Naval stealth',
-      },
-      synth: {
-        name: 'Ashen War Drums',
-        desc: 'Dark analog bass · Heavy drums · Tactical tension',
-      },
-    },
-    previewSceneLabel: 'BGM Audition',
-    previewScenes: { lobby: 'Lobby', battle: 'Battle', overclock: 'Overclock' },
-    previewSfxLabel: 'SFX Audition',
-    previewSfx: { flip: 'Flip', coin: 'Coin', boom: 'Blast', legendary: 'Gold', victory: 'Win' },
     sfxVolume: 'SFX Volume',
     bgmVolume: 'Music Volume',
     muteAll: 'Mute Audio',
     haptics: 'Haptic Feedback',
-    previewHapticsLabel: 'Haptic Test',
-    previewHaptics: { selection: 'Tick', heavy: 'Heavy', warning: 'Alert', celebration: 'Jackpot' },
     replayTutorial: 'Replay Stage 1 Guide',
     removeAds: 'Remove All Ads ($4.99 Sim)',
     removeAdsOwned: 'Ad-Free Active',

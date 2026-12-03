@@ -1,4 +1,3 @@
-import type { AudioTheme } from '../types/game';
 import type { SoundEffect } from './audio';
 
 export function midiToHz(midi: number): number {
@@ -319,113 +318,7 @@ export function playWarTimpani(
   safeStartStop(over, time, time + dur + 0.04);
 }
 
-/** Silky Rhodes / bell electric piano chord voice */
-export function playRhodes(
-  sc: SynthContext,
-  dest: AudioNode,
-  midi: number,
-  time: number,
-  dur: number,
-  vol: number,
-  sendReverb = 0.26
-): void {
-  const { ctx } = sc;
-  const freq = midiToHz(midi);
-  const body = ctx.createOscillator();
-  const tine = ctx.createOscillator();
-  const tineGain = ctx.createGain();
-  const env = ctx.createGain();
-  const lpf = ctx.createBiquadFilter();
-
-  body.type = 'sine';
-  body.frequency.setValueAtTime(freq, time);
-
-  tine.type = 'triangle';
-  tine.frequency.setValueAtTime(freq * 2, time);
-  tineGain.gain.setValueAtTime(0.24, time);
-  tineGain.gain.exponentialRampToValueAtTime(0.015, time + Math.min(0.22, dur * 0.6));
-
-  lpf.type = 'lowpass';
-  lpf.frequency.setValueAtTime(2400, time);
-
-  env.gain.setValueAtTime(0.0001, time);
-  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.014);
-  env.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.42), time + dur * 0.55);
-  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.16);
-
-  body.connect(lpf);
-  tine.connect(tineGain);
-  tineGain.connect(lpf);
-  lpf.connect(env);
-  env.connect(dest);
-
-  let revGain: GainNode | null = null;
-  if (sendReverb > 0) {
-    revGain = ctx.createGain();
-    revGain.gain.setValueAtTime(sendReverb, time);
-    env.connect(revGain);
-    revGain.connect(sc.reverbSend);
-  }
-
-  const nodes: AudioNode[] = revGain
-    ? [body, tine, tineGain, lpf, env, revGain]
-    : [body, tine, tineGain, lpf, env];
-  sc.trackVoice(body, nodes);
-  safeStartStop(body, time, time + dur + 0.18);
-  safeStartStop(tine, time, time + dur + 0.18);
-}
-
-/** Smoky muted jazz trumpet with subtle pitch grace attack */
-export function playMutedTrumpet(
-  sc: SynthContext,
-  dest: AudioNode,
-  midi: number,
-  time: number,
-  dur: number,
-  vol: number,
-  slideSemitones = -0.35
-): void {
-  const { ctx } = sc;
-  const targetHz = midiToHz(midi);
-  const startHz = midiToHz(midi + slideSemitones);
-
-  const osc = ctx.createOscillator();
-  const oscSub = ctx.createOscillator();
-  const bpf = ctx.createBiquadFilter();
-  const env = ctx.createGain();
-  const revGain = ctx.createGain();
-
-  osc.type = 'sawtooth';
-  oscSub.type = 'triangle';
-  osc.frequency.setValueAtTime(startHz, time);
-  osc.frequency.exponentialRampToValueAtTime(targetHz, time + 0.045);
-  oscSub.frequency.setValueAtTime(startHz, time);
-  oscSub.frequency.exponentialRampToValueAtTime(targetHz, time + 0.045);
-
-  bpf.type = 'bandpass';
-  bpf.frequency.setValueAtTime(Math.min(2400, Math.max(850, targetHz * 2.1)), time);
-  bpf.Q.setValueAtTime(2.4, time);
-
-  env.gain.setValueAtTime(0.0001, time);
-  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.032);
-  env.gain.setValueAtTime(Math.max(0.0002, vol * 0.85), time + Math.max(0.04, dur * 0.75));
-  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
-
-  revGain.gain.setValueAtTime(0.32, time);
-
-  osc.connect(bpf);
-  oscSub.connect(bpf);
-  bpf.connect(env);
-  env.connect(dest);
-  env.connect(revGain);
-  revGain.connect(sc.reverbSend);
-
-  sc.trackVoice(osc, [osc, oscSub, bpf, env, revGain]);
-  safeStartStop(osc, time, time + dur + 0.1);
-  safeStartStop(oscSub, time, time + dur + 0.1);
-}
-
-/** Warm acoustic upright walking bass / woody sub pluck */
+/** Warm low cello / woody contrabass pluck */
 export function playUprightBass(
   sc: SynthContext,
   dest: AudioNode,
@@ -464,75 +357,7 @@ export function playUprightBass(
   safeStartStop(body, time, time + dur + 0.08);
 }
 
-/** Crisp modern tactical synth lead / pluck arpeggio */
-export function playSynthVoice(
-  sc: SynthContext,
-  dest: AudioNode,
-  midi: number,
-  time: number,
-  dur: number,
-  vol: number,
-  opts?: {
-    wave?: OscillatorType;
-    cutoffMult?: number;
-    detune?: number;
-    reverb?: number;
-    pluck?: boolean;
-  }
-): void {
-  const { ctx } = sc;
-  const freq = midiToHz(midi);
-  const wave = opts?.wave ?? 'square';
-  const osc1 = ctx.createOscillator();
-  const osc2 = ctx.createOscillator();
-  const lpf = ctx.createBiquadFilter();
-  const env = ctx.createGain();
-
-  osc1.type = wave;
-  osc2.type = wave === 'square' ? 'sawtooth' : 'triangle';
-  osc1.frequency.setValueAtTime(freq, time);
-  osc2.frequency.setValueAtTime(freq, time);
-  const det = opts?.detune ?? 5;
-  osc1.detune.setValueAtTime(-det, time);
-  osc2.detune.setValueAtTime(det, time);
-
-  lpf.type = 'lowpass';
-  lpf.Q.setValueAtTime(opts?.pluck ? 2.4 : 1.3, time);
-  const peak = Math.min(6200, Math.max(550, freq * (opts?.cutoffMult ?? 4.2)));
-  const floor = Math.min(2200, Math.max(300, freq * 1.4));
-  lpf.frequency.setValueAtTime(peak, time);
-  lpf.frequency.exponentialRampToValueAtTime(floor, time + (opts?.pluck ? Math.min(0.14, dur) : dur));
-
-  env.gain.setValueAtTime(0.0001, time);
-  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.01);
-  if (opts?.pluck) {
-    env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.05);
-  } else {
-    env.gain.setValueAtTime(Math.max(0.0002, vol * 0.72), time + Math.max(0.02, dur * 0.72));
-    env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
-  }
-
-  osc1.connect(lpf);
-  osc2.connect(lpf);
-  lpf.connect(env);
-  env.connect(dest);
-
-  const reverbAmt = opts?.reverb ?? 0.24;
-  let revGain: GainNode | null = null;
-  if (reverbAmt > 0) {
-    revGain = ctx.createGain();
-    revGain.gain.setValueAtTime(reverbAmt, time);
-    env.connect(revGain);
-    revGain.connect(sc.reverbSend);
-  }
-
-  const nodes: AudioNode[] = revGain ? [osc1, osc2, lpf, env, revGain] : [osc1, osc2, lpf, env];
-  sc.trackVoice(osc1, nodes);
-  safeStartStop(osc1, time, time + dur + 0.1);
-  safeStartStop(osc2, time, time + dur + 0.1);
-}
-
-/** Sparkling vibraphone / bell chime */
+/** Sparkling bell chime */
 export function playChime(
   sc: SynthContext,
   dest: AudioNode,
@@ -575,7 +400,7 @@ export function playChime(
   safeStartStop(over, time, time + dur + 0.04);
 }
 
-/** Punchy musical kick drum */
+/** Punchy impact kick drum */
 export function playKick(
   sc: SynthContext,
   dest: AudioNode,
@@ -603,7 +428,7 @@ export function playKick(
   safeStartStop(osc, time, time + dur + 0.02);
 }
 
-/** Filtered noise burst (snare, jazz brush, hi-hat, steam valve, explosion) */
+/** Filtered noise burst (military snare, steam valve, explosion) */
 export function playNoise(
   sc: SynthContext,
   dest: AudioNode,
@@ -700,295 +525,79 @@ export function playAnvil(
   }
 }
 
-/** Clean warm analog sub-bass / contrabass anchor */
-export function playDeepSub(
-  sc: SynthContext,
-  dest: AudioNode,
-  midi: number,
-  time: number,
-  dur: number,
-  vol: number
-): void {
-  const { ctx } = sc;
-  const freq = midiToHz(midi);
-  const sub = ctx.createOscillator();
-  const top = ctx.createOscillator();
-  const topGain = ctx.createGain();
-  const lpf = ctx.createBiquadFilter();
-  const env = ctx.createGain();
-
-  sub.type = 'sine';
-  top.type = 'triangle';
-  sub.frequency.setValueAtTime(freq, time);
-  top.frequency.setValueAtTime(freq, time);
-  topGain.gain.setValueAtTime(0.32, time);
-
-  lpf.type = 'lowpass';
-  lpf.frequency.setValueAtTime(Math.max(170, freq * 3.1), time);
-
-  env.gain.setValueAtTime(0.0001, time);
-  env.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.018);
-  env.gain.setValueAtTime(Math.max(0.0002, vol * 0.8), time + Math.max(0.03, dur * 0.7));
-  env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
-
-  sub.connect(lpf);
-  top.connect(topGain);
-  topGain.connect(lpf);
-  lpf.connect(env);
-  env.connect(dest);
-
-  sc.trackVoice(sub, [sub, top, topGain, lpf, env]);
-  safeStartStop(sub, time, time + dur + 0.1);
-  safeStartStop(top, time, time + dur + 0.1);
-}
-
-/** Theme-specific high-craft Sound Effects (SFX) */
+/** Iron Foundry high-craft Sound Effects (SFX) */
 export function playThemedSfx(
   sc: SynthContext,
-  theme: AudioTheme,
   effect: SoundEffect,
   comboIndex: number
 ): void {
   const now = sc.ctx.currentTime;
   const dest = sc.sfxBus;
+  const dMinorPent = [62, 65, 67, 69, 72, 74, 77, 79]; // D4..G5
 
-  if (theme === 'foundry') {
-    const dMinorPent = [62, 65, 67, 69, 72, 74, 77, 79]; // D4..G5
-    switch (effect) {
-      case 'click':
-        playKick(sc, dest, now, 0.24, 180, 72, 0.045);
-        playAnvil(sc, dest, now, 0.08, 920);
-        break;
-      case 'flip': {
-        const note = dMinorPent[comboIndex % dMinorPent.length];
-        playKick(sc, dest, now, 0.32, 160, 56, 0.09);
-        playAnvil(sc, dest, now + 0.018, 0.16, midiToHz(note));
-        playBrass(sc, dest, note - 12, now + 0.01, 0.11, 0.14, 1.1, 0.2);
-        break;
-      }
-      case 'coin':
-        playChime(sc, dest, 74, now, 0.16, 0.22, 0.25); // D5
-        playChime(sc, dest, 81, now + 0.055, 0.24, 0.26, 0.3); // A5
-        playAnvil(sc, dest, now, 0.06, 1180);
-        break;
-      case 'spawn':
-        playNoise(sc, dest, now, 0.14, 0.14, 'bandpass', 1800, 750, 2.2, 0.12);
-        playKick(sc, dest, now + 0.03, 0.26, 120, 48, 0.11);
-        break;
-      case 'hit':
-        playKick(sc, dest, now, 0.24, 150, 54, 0.075);
-        playNoise(sc, dest, now, 0.055, 0.14, 'bandpass', 900, 420, 1.4, 0.05);
-        break;
-      case 'boom':
-        playKick(sc, dest, now, 0.45, 118, 32, 0.34);
-        playNoise(sc, dest, now, 0.36, 0.28, 'lowpass', 950, 140, 1.1, 0.24);
-        playAnvil(sc, dest, now + 0.02, 0.1, 310);
-        break;
-      case 'pod_slam':
-        playKick(sc, dest, now, 0.5, 130, 34, 0.28);
-        playNoise(sc, dest, now + 0.04, 0.28, 0.22, 'bandpass', 2200, 550, 1.8, 0.24);
-        playBrass(sc, dest, 50, now + 0.06, 0.32, 0.24, 1.1, 0.3);
-        playAnvil(sc, dest, now, 0.18, 440);
-        break;
-      case 'epic_reveal':
-        playKick(sc, dest, now, 0.38, 125, 40, 0.22);
-        playAnvil(sc, dest, now, 0.14, 660);
-        [62, 65, 69, 74].forEach((m, i) => {
-          playChime(sc, dest, m + 12, now + 0.04 + i * 0.055, 0.38, 0.18, 0.35);
-        });
-        playBrass(sc, dest, 62, now + 0.08, 0.48, 0.16, 1.15, 0.34);
-        break;
-      case 'legendary':
-        playKick(sc, dest, now, 0.42, 115, 36, 0.26);
-        playAnvil(sc, dest, now, 0.18, 587);
-        [62, 66, 69, 74].forEach((m, i) => {
-          playBrass(sc, dest, m, now + i * 0.055, 0.65, 0.19, 1.25, 0.4);
-          playChime(sc, dest, m + 12, now + 0.12 + i * 0.055, 0.45, 0.15, 0.38);
-        });
-        break;
-      case 'victory':
-        [62, 69, 72, 74].forEach((m, i) => {
-          const t = now + i * 0.11;
-          playBrass(sc, dest, m, t, i === 3 ? 0.62 : 0.16, 0.22, 1.2, 0.36);
-        });
-        playBrass(sc, dest, 50, now + 0.33, 0.64, 0.22, 0.9, 0.32);
-        playChime(sc, dest, 86, now + 0.35, 0.55, 0.16, 0.4);
-        break;
-      case 'defeat':
-        [62, 60, 58, 57].forEach((m, i) => {
-          playBrass(sc, dest, m, now + i * 0.17, i === 3 ? 0.65 : 0.2, 0.19, 0.72, 0.35);
-        });
-        break;
-    }
-    return;
-  }
-
-  if (theme === 'jazz') {
-    const gMinorPent = [67, 70, 72, 74, 77, 79, 82, 84]; // G4..C6
-    switch (effect) {
-      case 'click':
-        playNoise(sc, dest, now, 0.025, 0.14, 'bandpass', 2400, 1400, 2.8, 0.08);
-        playChime(sc, dest, 79, now, 0.06, 0.12, 0.14);
-        break;
-      case 'flip': {
-        const note = gMinorPent[comboIndex % gMinorPent.length];
-        playNoise(sc, dest, now, 0.032, 0.13, 'bandpass', 1800, 950, 2.2, 0.1);
-        playChime(sc, dest, note, now + 0.01, 0.19, 0.22, 0.28);
-        playUprightBass(sc, dest, note - 24, now, 0.11, 0.18);
-        break;
-      }
-      case 'coin':
-        playChime(sc, dest, 79, now, 0.18, 0.22, 0.3); // G5
-        playChime(sc, dest, 83, now + 0.05, 0.2, 0.22, 0.3); // B5
-        playChime(sc, dest, 86, now + 0.1, 0.26, 0.24, 0.34); // D6
-        break;
-      case 'spawn':
-        playUprightBass(sc, dest, 43, now, 0.14, 0.24);
-        playMutedTrumpet(sc, dest, 67, now + 0.02, 0.11, 0.14, -1);
-        break;
-      case 'hit':
-        playNoise(sc, dest, now, 0.045, 0.16, 'bandpass', 1500, 620, 2.0, 0.06);
-        playKick(sc, dest, now, 0.18, 170, 68, 0.06);
-        break;
-      case 'boom':
-        playKick(sc, dest, now, 0.38, 128, 38, 0.28);
-        playNoise(sc, dest, now, 0.3, 0.22, 'lowpass', 1200, 220, 1.0, 0.26);
-        break;
-      case 'pod_slam':
-        playKick(sc, dest, now, 0.42, 138, 42, 0.22);
-        [67, 70, 74, 79].forEach((m, i) => {
-          playChime(sc, dest, m, now + 0.05 + i * 0.045, 0.32, 0.18, 0.36);
-        });
-        break;
-      case 'epic_reveal':
-        playKick(sc, dest, now, 0.32, 140, 46, 0.18);
-        [67, 70, 74, 79, 82].forEach((m, i) => {
-          playChime(sc, dest, m, now + i * 0.05, 0.42, 0.18, 0.38);
-        });
-        playRhodes(sc, dest, 60, now + 0.06, 0.52, 0.16, 0.32);
-        break;
-      case 'legendary':
-        // Lush GMaj9 jazz arpeggio + brass stab
-        playRhodes(sc, dest, 55, now, 0.72, 0.2, 0.35);
-        [67, 71, 74, 78, 81, 86].forEach((m, i) => {
-          playChime(sc, dest, m, now + i * 0.055, 0.55, 0.2, 0.42);
-        });
-        playMutedTrumpet(sc, dest, 74, now + 0.16, 0.52, 0.18, -0.5);
-        break;
-      case 'victory':
-        // Swing brass & vibraphone flourish
-        [67, 70, 74].forEach((m) => playRhodes(sc, dest, m, now, 0.2, 0.16, 0.3));
-        [69, 72, 76].forEach((m) => playRhodes(sc, dest, m, now + 0.12, 0.2, 0.16, 0.3));
-        [71, 74, 79].forEach((m) => playRhodes(sc, dest, m, now + 0.24, 0.55, 0.18, 0.36));
-        playMutedTrumpet(sc, dest, 79, now + 0.24, 0.52, 0.2, -1);
-        playChime(sc, dest, 86, now + 0.3, 0.48, 0.18, 0.4);
-        break;
-      case 'defeat':
-        [70, 69, 68, 67].forEach((m, i) => {
-          playMutedTrumpet(sc, dest, m, now + i * 0.16, i === 3 ? 0.55 : 0.18, 0.18, 0.25);
-        });
-        playRhodes(sc, dest, 55, now + 0.48, 0.6, 0.15, 0.35);
-        break;
-    }
-    return;
-  }
-
-  // 'synth' — Tactical Synthwave / Modern Chiptune (A Minor)
-  const aMinorPent = [69, 72, 74, 76, 79, 81, 84, 86]; // A4..D6
   switch (effect) {
     case 'click':
-      playSynthVoice(sc, dest, 81, now, 0.045, 0.18, { wave: 'triangle', pluck: true, reverb: 0.12 });
+      playKick(sc, dest, now, 0.24, 180, 72, 0.045);
+      playAnvil(sc, dest, now, 0.08, 920);
       break;
     case 'flip': {
-      const note = aMinorPent[comboIndex % aMinorPent.length];
-      playSynthVoice(sc, dest, note, now, 0.09, 0.22, {
-        wave: 'square',
-        cutoffMult: 4.5,
-        pluck: true,
-        reverb: 0.22,
-      });
-      playSynthVoice(sc, dest, note + 12, now + 0.032, 0.1, 0.14, {
-        wave: 'triangle',
-        pluck: true,
-        reverb: 0.26,
-      });
+      const note = dMinorPent[comboIndex % dMinorPent.length];
+      playKick(sc, dest, now, 0.32, 160, 56, 0.09);
+      playAnvil(sc, dest, now + 0.018, 0.16, midiToHz(note));
+      playBrass(sc, dest, note - 12, now + 0.01, 0.11, 0.14, 1.1, 0.2);
       break;
     }
     case 'coin':
-      playSynthVoice(sc, dest, 88, now, 0.075, 0.2, { wave: 'triangle', pluck: true, reverb: 0.2 });
-      playSynthVoice(sc, dest, 93, now + 0.055, 0.16, 0.22, {
-        wave: 'triangle',
-        pluck: true,
-        reverb: 0.28,
-      });
+      playChime(sc, dest, 74, now, 0.16, 0.22, 0.25); // D5
+      playChime(sc, dest, 81, now + 0.055, 0.24, 0.26, 0.3); // A5
+      playAnvil(sc, dest, now, 0.06, 1180);
       break;
     case 'spawn':
-      playSynthVoice(sc, dest, 69, now, 0.06, 0.16, { wave: 'sawtooth', pluck: true, reverb: 0.14 });
-      playSynthVoice(sc, dest, 76, now + 0.045, 0.09, 0.16, {
-        wave: 'triangle',
-        pluck: true,
-        reverb: 0.18,
-      });
+      playNoise(sc, dest, now, 0.14, 0.14, 'bandpass', 1800, 750, 2.2, 0.12);
+      playKick(sc, dest, now + 0.03, 0.26, 120, 48, 0.11);
       break;
     case 'hit':
-      playKick(sc, dest, now, 0.22, 190, 62, 0.065);
-      playNoise(sc, dest, now, 0.04, 0.13, 'bandpass', 2400, 900, 1.8, 0.06);
+      playKick(sc, dest, now, 0.24, 150, 54, 0.075);
+      playNoise(sc, dest, now, 0.055, 0.14, 'bandpass', 900, 420, 1.4, 0.05);
       break;
     case 'boom':
-      playKick(sc, dest, now, 0.44, 150, 34, 0.28);
-      playNoise(sc, dest, now, 0.26, 0.24, 'lowpass', 1600, 190, 1.6, 0.22);
+      playKick(sc, dest, now, 0.45, 118, 32, 0.34);
+      playNoise(sc, dest, now, 0.36, 0.28, 'lowpass', 950, 140, 1.1, 0.24);
+      playAnvil(sc, dest, now + 0.02, 0.1, 310);
       break;
     case 'pod_slam':
-      playKick(sc, dest, now, 0.46, 160, 36, 0.24);
-      [69, 76, 81].forEach((m, i) => {
-        playSynthVoice(sc, dest, m, now + 0.04 + i * 0.045, 0.16, 0.18, {
-          wave: 'sawtooth',
-          pluck: true,
-          reverb: 0.28,
-        });
-      });
+      playKick(sc, dest, now, 0.5, 130, 34, 0.28);
+      playNoise(sc, dest, now + 0.04, 0.28, 0.22, 'bandpass', 2200, 550, 1.8, 0.24);
+      playBrass(sc, dest, 50, now + 0.06, 0.32, 0.24, 1.1, 0.3);
+      playAnvil(sc, dest, now, 0.18, 440);
       break;
     case 'epic_reveal':
-      [69, 72, 76, 81, 84].forEach((m, i) => {
-        playSynthVoice(sc, dest, m, now + i * 0.05, 0.32, 0.18, {
-          wave: 'triangle',
-          cutoffMult: 4.8,
-          pluck: true,
-          reverb: 0.34,
-        });
+      playKick(sc, dest, now, 0.38, 125, 40, 0.22);
+      playAnvil(sc, dest, now, 0.14, 660);
+      [62, 65, 69, 74].forEach((m, i) => {
+        playChime(sc, dest, m + 12, now + 0.04 + i * 0.055, 0.38, 0.18, 0.35);
       });
-      playKick(sc, dest, now, 0.36, 150, 42, 0.2);
+      playBrass(sc, dest, 62, now + 0.08, 0.48, 0.16, 1.15, 0.34);
       break;
     case 'legendary':
-      [69, 73, 76, 81, 85, 88, 93].forEach((m, i) => {
-        playSynthVoice(sc, dest, m, now + i * 0.048, 0.38, 0.18, {
-          wave: 'square',
-          cutoffMult: 5.2,
-          pluck: true,
-          reverb: 0.36,
-        });
+      playKick(sc, dest, now, 0.42, 115, 36, 0.26);
+      playAnvil(sc, dest, now, 0.18, 587);
+      [62, 66, 69, 74].forEach((m, i) => {
+        playBrass(sc, dest, m, now + i * 0.055, 0.65, 0.19, 1.25, 0.4);
+        playChime(sc, dest, m + 12, now + 0.12 + i * 0.055, 0.45, 0.15, 0.38);
       });
-      playBrass(sc, dest, 57, now + 0.1, 0.65, 0.16, 1.1, 0.35);
       break;
     case 'victory':
-      [69, 72, 76, 81].forEach((m, i) => {
-        playSynthVoice(sc, dest, m, now + i * 0.08, 0.14, 0.2, {
-          wave: 'square',
-          cutoffMult: 4.8,
-          pluck: true,
-          reverb: 0.3,
-        });
+      [62, 69, 72, 74].forEach((m, i) => {
+        const t = now + i * 0.11;
+        playBrass(sc, dest, m, t, i === 3 ? 0.62 : 0.16, 0.22, 1.2, 0.36);
       });
-      playSynthVoice(sc, dest, 79, now + 0.34, 0.12, 0.2, { wave: 'square', pluck: true, reverb: 0.3 });
-      playSynthVoice(sc, dest, 81, now + 0.46, 0.46, 0.24, { wave: 'sawtooth', reverb: 0.36 });
+      playBrass(sc, dest, 50, now + 0.33, 0.64, 0.22, 0.9, 0.32);
+      playChime(sc, dest, 86, now + 0.35, 0.55, 0.16, 0.4);
       break;
     case 'defeat':
-      [76, 74, 72, 69].forEach((m, i) => {
-        playSynthVoice(sc, dest, m, now + i * 0.14, i === 3 ? 0.5 : 0.16, 0.18, {
-          wave: 'triangle',
-          cutoffMult: 2.2,
-          reverb: 0.32,
-        });
+      [62, 60, 58, 57].forEach((m, i) => {
+        playBrass(sc, dest, m, now + i * 0.17, i === 3 ? 0.65 : 0.2, 0.19, 0.72, 0.35);
       });
       break;
   }

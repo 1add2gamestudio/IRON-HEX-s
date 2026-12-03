@@ -105,12 +105,15 @@ export default function App() {
   }, [save]);
 
   useEffect(() => {
-    const unlockOnce = () => {
+    const wakeAudio = () => {
       audioEngine.unlock();
-      window.removeEventListener('pointerdown', unlockOnce);
     };
-    window.addEventListener('pointerdown', unlockOnce);
-    return () => window.removeEventListener('pointerdown', unlockOnce);
+    window.addEventListener('pointerdown', wakeAudio, { passive: true });
+    window.addEventListener('touchstart', wakeAudio, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', wakeAudio);
+      window.removeEventListener('touchstart', wakeAudio);
+    };
   }, []);
 
   useEffect(() => {

@@ -1,4 +1,3 @@
-import type { AudioTheme } from '../types/game';
 import {
   getThemeTiming,
   scheduleMusicStep,
@@ -37,6 +36,7 @@ const SFX_COOLDOWN_MS: Partial<Record<SoundEffect, number>> = {
 const MAX_ACTIVE_SFX_VOICES = 14;
 const LOOKAHEAD_MS = 45;
 const SCHEDULE_AHEAD_SEC = 0.14;
+const STALL_REBUILD_TICKS = 18; // ~810ms of frozen currentTime -> rebuild stalled iOS AudioContext
 
 class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -49,44 +49,203 @@ class AudioEngine {
   private muted = false;
   private sfxVolume = 0.65;
   private bgmVolume = 0.4;
-  private theme: AudioTheme = 'foundry';
   private scene: AudioScene = 'lobby';
   private pausedDuck = false;
   private stingerDuckUntil = 0;
 
   private schedulerTimer: number | null = null;
+  private retryTimers: number[] = [];
   private currentStep = 0;
   private nextStepTime = 0;
   private activeSfxVoices = 0;
   private lastPlayedAt = new Map<SoundEffect, number>();
   private flipCombo = 0;
   private lastFlipAt = 0;
-  private visibilityBound = false;
 
-  private bindVisibilityHandler(): void {
-    if (this.visibilityBound || typeof document === 'undefined') return;
-    this.visibilityBound = true;
-    document.addEventListener('visibilitychange', () => {
-      const ctx = this.ctx;
-      if (!ctx) return;
+  // iOS background/interruption recovery state
+  private lifecycleBound = false;
+  private hasUnlockedOnce = false;
+  private needsRecovery = false;
+  private lastClockTime = 0;
+  private stalledTicks = 0;
+
+  private clearRetryTimers(): void {
+    if (typeof window === 'undefined') return;
+    for (const id of this.retryTimers) {
+      window.clearTimeout(id);
+    }
+    this.retryTimers = [];
+  }
+
+  private playSilentHardwareWake(ctx: AudioContext): void {
+    try {
+      const buf = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // Ignore if iOS AudioContext is still transitioning
+    }
+  }
+
+  private teardownContext(): void {
+    const old = this.ctx;
+    this.ctx = null;
+    this.masterGain = null;
+    this.bgmBus = null;
+    this.sfxBus = null;
+    this.reverbSend = null;
+    this.noiseBuffer = null;
+    this.activeSfxVoices = 0;
+    this.stingerDuckUntil = 0;
+    this.lastClockTime = 0;
+    this.stalledTicks = 0;
+    if (old) {
       try {
-        if (document.hidden) {
-          if (ctx.state === 'running') {
-            void ctx.suspend().catch(() => {});
-          }
-        } else if (!this.muted && ctx.state !== 'running') {
-          void ctx.resume().catch(() => {});
-          this.nextStepTime = ctx.currentTime + 0.06;
+        old.onstatechange = null;
+        if (old.state !== 'closed') {
+          void old.close().catch(() => {});
         }
       } catch {
-        // Ignore iOS Safari AudioContext state transition errors
+        // Ignore close errors
+      }
+    }
+  }
+
+  private bindLifecycleHandlers(): void {
+    if (this.lifecycleBound || typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    this.lifecycleBound = true;
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.needsRecovery = true;
+        this.clearRetryTimers();
+        const ctx = this.ctx;
+        if (ctx && ctx.state === 'running') {
+          try {
+            void ctx.suspend().catch(() => {});
+          } catch {
+            // Ignore iOS suspend errors
+          }
+        }
+      } else {
+        this.scheduleForegroundRecovery();
       }
     });
+
+    window.addEventListener('pageshow', () => {
+      if (!document.hidden) {
+        this.scheduleForegroundRecovery();
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      if (!document.hidden && (this.needsRecovery || (this.ctx && this.ctx.state !== 'running'))) {
+        this.scheduleForegroundRecovery();
+      }
+    });
+
+    // Persistent lightweight gesture wake: never removed after first tap,
+    // so returning from Home on iPhone SE 3 always wakes iOS AVAudioSession on next touch.
+    const onGestureWake = () => {
+      if (document.hidden) return;
+      if (!this.hasUnlockedOnce || !this.ctx || this.ctx.state !== 'running' || this.needsRecovery) {
+        this.unlock();
+      }
+    };
+    window.addEventListener('touchstart', onGestureWake, { passive: true, capture: true });
+    window.addEventListener('pointerdown', onGestureWake, { passive: true, capture: true });
+  }
+
+  private scheduleForegroundRecovery(): void {
+    if (!this.hasUnlockedOnce || this.muted) return;
+    this.needsRecovery = true;
+    this.clearRetryTimers();
+
+    // Immediate attempt + delayed retries to outlast iOS AVAudioSession handoff lag
+    this.attemptResume(false);
+    this.retryTimers.push(
+      window.setTimeout(() => {
+        if (!document.hidden && this.needsRecovery) {
+          this.attemptResume(false);
+        }
+      }, 180),
+      window.setTimeout(() => {
+        if (!document.hidden && this.needsRecovery) {
+          this.attemptResume(true);
+        }
+      }, 550)
+    );
+  }
+
+  private attemptResume(allowRebuild: boolean): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
+
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.teardownContext();
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const state = ctx.state as string; // Handles iOS-only 'interrupted' state
+    if (state !== 'running') {
+      try {
+        void ctx
+          .resume()
+          .then(() => {
+            if (this.ctx === ctx && ctx.state === 'running') {
+              this.playSilentHardwareWake(ctx);
+              this.nextStepTime = ctx.currentTime + 0.05;
+              this.lastClockTime = ctx.currentTime;
+              this.stalledTicks = 0;
+              this.needsRecovery = false;
+              this.syncBusGains(0.06);
+              this.startBgmLoop();
+            }
+          })
+          .catch(() => {
+            if (allowRebuild && this.ctx === ctx) {
+              this.rebuildAndResume();
+            }
+          });
+      } catch {
+        if (allowRebuild) {
+          this.rebuildAndResume();
+        }
+      }
+    } else {
+      this.playSilentHardwareWake(ctx);
+      this.nextStepTime = ctx.currentTime + 0.05;
+      this.syncBusGains(0.06);
+      this.startBgmLoop();
+      this.needsRecovery = false;
+    }
+  }
+
+  private rebuildAndResume(): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    this.teardownContext();
+    const fresh = this.ensureContext();
+    if (!fresh) return;
+    this.playSilentHardwareWake(fresh);
+    this.nextStepTime = fresh.currentTime + 0.05;
+    this.syncBusGains(0.06);
+    this.startBgmLoop();
+    this.needsRecovery = fresh.state !== 'running';
   }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    this.bindVisibilityHandler();
+    this.bindLifecycleHandlers();
+
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.teardownContext();
+    }
+
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -95,6 +254,22 @@ class AudioEngine {
       try {
         const ctx = new AudioCtx();
         this.ctx = ctx;
+
+        ctx.onstatechange = () => {
+          if (this.ctx !== ctx) return;
+          const st = ctx.state as string;
+          if (st === 'running') {
+            this.nextStepTime = ctx.currentTime + 0.05;
+            this.lastClockTime = ctx.currentTime;
+            this.stalledTicks = 0;
+            this.needsRecovery = false;
+            this.syncBusGains(0.05);
+          } else if (st === 'interrupted' || st === 'suspended') {
+            if (typeof document !== 'undefined' && !document.hidden) {
+              this.needsRecovery = true;
+            }
+          }
+        };
 
         // Master output stage with gentle compressor so intense battles never clip
         const compressor = ctx.createDynamicsCompressor();
@@ -152,6 +327,8 @@ class AudioEngine {
         this.reverbSend = reverbSend;
         this.noiseBuffer = createNoiseBuffer(ctx, 1.5);
         this.nextStepTime = ctx.currentTime + 0.06;
+        this.lastClockTime = ctx.currentTime;
+        this.stalledTicks = 0;
       } catch {
         return null;
       }
@@ -224,7 +401,43 @@ class AudioEngine {
   }
 
   public unlock(): void {
-    this.ensureContext();
+    this.hasUnlockedOnce = true;
+    this.bindLifecycleHandlers();
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const state = ctx.state as string;
+    if (state !== 'running') {
+      try {
+        void ctx
+          .resume()
+          .then(() => {
+            if (this.ctx === ctx && ctx.state === 'running') {
+              this.playSilentHardwareWake(ctx);
+              this.nextStepTime = ctx.currentTime + 0.05;
+              this.lastClockTime = ctx.currentTime;
+              this.stalledTicks = 0;
+              this.needsRecovery = false;
+              this.syncBusGains(0.04);
+            }
+          })
+          .catch(() => {
+            if (this.needsRecovery) {
+              this.rebuildAndResume();
+            }
+          });
+      } catch {
+        if (this.needsRecovery) {
+          this.rebuildAndResume();
+        }
+      }
+    } else if (this.needsRecovery) {
+      this.playSilentHardwareWake(ctx);
+      this.nextStepTime = ctx.currentTime + 0.05;
+      this.syncBusGains(0.04);
+      this.needsRecovery = false;
+    }
+
     this.startBgmLoop();
   }
 
@@ -232,26 +445,16 @@ class AudioEngine {
     sfxVolume: number;
     bgmVolume: number;
     muted: boolean;
-    audioTheme?: AudioTheme;
   }): void {
     this.sfxVolume = Math.max(0, Math.min(1, opts.sfxVolume));
     this.bgmVolume = Math.max(0, Math.min(1, opts.bgmVolume));
     this.muted = opts.muted;
-
-    if (opts.audioTheme && opts.audioTheme !== this.theme) {
-      this.theme = opts.audioTheme;
-      this.currentStep = 0;
-      if (this.ctx) {
-        this.nextStepTime = this.ctx.currentTime + 0.05;
-      }
-    }
     this.syncBusGains(0.04);
   }
 
   public setScene(scene: AudioScene): void {
     if (this.scene === scene) return;
     this.scene = scene;
-    // Align to bar boundary smoothly on scene transition
     this.currentStep = 0;
     if (this.ctx) {
       this.nextStepTime = this.ctx.currentTime + 0.05;
@@ -280,10 +483,30 @@ class AudioEngine {
     if (this.muted || this.bgmVolume <= 0.01) return;
     if (typeof document !== 'undefined' && document.hidden) return;
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx) return;
+
+    if (ctx.state !== 'running') {
+      if (this.needsRecovery) {
+        this.attemptResume(false);
+      }
+      return;
+    }
+
+    // Watchdog: on iOS WKWebView/Safari after returning from Home, AudioContext can
+    // report 'running' while its audio render thread is frozen (currentTime stops advancing).
+    const now = ctx.currentTime;
+    if (now <= this.lastClockTime + 0.0005) {
+      this.stalledTicks++;
+      if (this.stalledTicks >= STALL_REBUILD_TICKS) {
+        this.rebuildAndResume();
+      }
+      return;
+    }
+    this.lastClockTime = now;
+    this.stalledTicks = 0;
 
     // Restore BGM after a victory/defeat/legendary stinger duck completes
-    if (this.stingerDuckUntil > 0 && ctx.currentTime >= this.stingerDuckUntil) {
+    if (this.stingerDuckUntil > 0 && now >= this.stingerDuckUntil) {
       this.stingerDuckUntil = 0;
       this.syncBusGains(0.25);
     }
@@ -291,25 +514,22 @@ class AudioEngine {
     const sc = this.createSynthContext(false);
     if (!sc) return;
 
-    const now = ctx.currentTime;
     // If tab resumed after long pause, snap scheduler forward cleanly
     if (this.nextStepTime < now - 0.15) {
       this.nextStepTime = now + 0.04;
     }
 
-    const { bpm, swing } = getThemeTiming(this.theme, this.scene);
+    const { bpm, swing } = getThemeTiming(this.scene);
     const sixteenthSec = 60 / bpm / 4;
 
     let guard = 0;
     while (this.nextStepTime < now + SCHEDULE_AHEAD_SEC && guard < 8) {
       const step = this.currentStep;
-      // Apply gentle jazz swing delay to offbeat 8th notes (steps 2, 6, 10, 14)
       const isOffEighth = step % 4 === 2;
       const swingOffset = isOffEighth ? sixteenthSec * swing * 2 : 0;
 
       scheduleMusicStep(
         sc,
-        this.theme,
         this.scene,
         step,
         this.nextStepTime + swingOffset,
@@ -346,7 +566,7 @@ class AudioEngine {
     const sc = this.createSynthContext(true);
     if (!sc) return;
 
-    // Ensure BGM loop is running once user has interacted
+    this.hasUnlockedOnce = true;
     this.startBgmLoop();
 
     let combo = 0;
@@ -370,7 +590,7 @@ class AudioEngine {
       this.syncBusGains(0.05);
     }
 
-    playThemedSfx(sc, this.theme, effect, combo);
+    playThemedSfx(sc, effect, combo);
   }
 }
 

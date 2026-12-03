@@ -1,3 +1,4 @@
+import { FEATURES } from '../config/features';
 import {
   ACHIEVEMENTS,
   CHECK_IN_REWARDS,
@@ -253,6 +254,7 @@ export function spinLuckyWheel(
   now = Date.now()
 ): { nextSave: SaveData; sliceIndex: number; reward: RewardGrant } | null {
   const today = todayStamp(now);
+  if (useAd && !FEATURES.ENABLE_ADS) return null;
   if (!useAd && save.dailyWheelDate === today) return null;
   if (useAd && save.dailyWheelAdUsedDate === today) return null;
 
@@ -354,6 +356,6 @@ export function getRedDotCounts(save: SaveData, now = Date.now()): {
     milestones: rankReady + levelReady,
     codex,
     promotable,
-    shop: monthlyClaimable || levelFundClaimable,
+    shop: FEATURES.ENABLE_IAP && (monthlyClaimable || levelFundClaimable),
   };
 }

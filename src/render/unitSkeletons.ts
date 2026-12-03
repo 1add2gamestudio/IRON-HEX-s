@@ -1384,7 +1384,7 @@ export function drawArticulatedUnit(
         : def.rarity === 'rare'
           ? 1.14
           : 1.05;
-  const r = scale * 0.28 * sizeMult;
+  const r = scale * 0.35 * sizeMult;
 
   ctx.save();
   ctx.translate(sx, sy);
@@ -1423,9 +1423,9 @@ export function drawArticulatedUnit(
   // Crisp HP bar with Epic/Legendary prestige frame
   const hpPct = Math.max(0, u.hp / u.maxHp);
   if (hpPct < 0.98 || def.rarity === 'epic' || def.rarity === 'legendary') {
-    const bw = r * 2.25;
-    const bh = def.rarity === 'legendary' ? 4 : 3;
-    const by = -r * 1.55;
+    const bw = r * 2.15;
+    const bh = def.rarity === 'legendary' ? 4.5 : 3.5;
+    const by = -r * 1.52;
     ctx.fillStyle =
       def.rarity === 'legendary' ? '#FACC15' : def.rarity === 'epic' ? '#C084FC' : INK;
     ctx.fillRect(-bw / 2 - 1.5, by - 1.5, bw + 3, bh + 3);

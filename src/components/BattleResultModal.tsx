@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ShieldAlert, Trophy } from 'lucide-react';
+import { FEATURES } from '../config/features';
 import { resolveBattleCgTier } from '../core/battleCg';
 import { CG_IMAGES } from '../data/cgGallery';
 import { GACHA_CONFIG } from '../data/shop';
@@ -189,7 +190,7 @@ export function BattleResultModal({
         </div>
 
         {/* Optional Voluntary 2x Coins Ad Button */}
-        {!doubled && result.coinsEarned > 0 && (
+        {FEATURES.ENABLE_ADS && !doubled && result.coinsEarned > 0 && (
           <button
             type="button"
             onClick={() => {

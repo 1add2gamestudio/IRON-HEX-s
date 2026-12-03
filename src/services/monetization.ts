@@ -1,3 +1,4 @@
+import { FEATURES } from '../config/features';
 import { applyRewardGrant } from '../core/metaRules';
 import { SHOP_PRODUCTS, type ShopProductDef } from '../data/shop';
 import type { SaveData } from '../types/game';
@@ -20,6 +21,7 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const monetizationService: MonetizationService = {
   shouldShowInterstitial(save: SaveData, stageId: number): boolean {
+    if (!FEATURES.ENABLE_ADS) return false;
     if (save.noAdsPurchased) return false;
     if (stageId <= 2) return false; // Never interrupt onboarding stages
     return save.totalMatches > 0 && save.totalMatches % 2 === 0;
@@ -30,6 +32,7 @@ export const monetizationService: MonetizationService = {
   },
 
   applySimulatedPurchase(save: SaveData, productId: string, now = Date.now()): SaveData | null {
+    if (!FEATURES.ENABLE_IAP) return null;
     const prod = SHOP_PRODUCTS.find((p) => p.id === productId);
     if (!prod) return null;
 

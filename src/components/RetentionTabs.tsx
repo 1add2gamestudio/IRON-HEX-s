@@ -1,3 +1,4 @@
+import { FEATURES } from '../config/features';
 import {
   CHECK_IN_REWARDS,
   DAILY_CHEST_REWARD,
@@ -367,18 +368,20 @@ export function ChestPanel({
           {copy.retention.openChest}
         </button>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.play('click');
-              hapticsEngine.trigger('light');
-              onChestSpeedUpAd();
-            }}
-            className="comic-btn-hazard py-2.5 px-2 text-xs font-black cursor-pointer"
-          >
-            {copy.retention.speedUpAd}
-          </button>
+        <div className={FEATURES.ENABLE_ADS ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1'}>
+          {FEATURES.ENABLE_ADS && (
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.play('click');
+                hapticsEngine.trigger('light');
+                onChestSpeedUpAd();
+              }}
+              className="comic-btn-hazard py-2.5 px-2 text-xs font-black cursor-pointer"
+            >
+              {copy.retention.speedUpAd}
+            </button>
+          )}
           <button
             type="button"
             disabled={!canCrystalSpeedUp}

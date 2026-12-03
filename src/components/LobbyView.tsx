@@ -1,4 +1,3 @@
-import { Palette } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getCurrentRankIndex, getRedDotCounts } from '../core/metaRules';
 import { formatStageCode, getStageDef } from '../data/stages';
@@ -7,7 +6,6 @@ import { audioEngine } from '../platform/audio';
 import { hapticsEngine } from '../platform/haptics';
 import { spriteAtlas, type UiSkinUrls } from '../render/spriteAtlas';
 import type { SaveData } from '../types/game';
-import { ArtStyleGalleryModal } from './ArtStyleGalleryModal';
 import { LobbyEmblemIcon } from './ComicIcons';
 import { LiveLobbyBackdrop } from './LiveLobbyBackdrop';
 import { RankMedalSvg } from './RankEmblems';
@@ -29,7 +27,6 @@ export function LobbyView({
   onOpenRetention,
 }: LobbyViewProps) {
   const [skins, setSkins] = useState<UiSkinUrls>(() => spriteAtlas.getUiSkins());
-  const [showArtStyles, setShowArtStyles] = useState(false);
 
   useEffect(() => {
     setSkins(spriteAtlas.getUiSkins());
@@ -99,25 +96,8 @@ export function LobbyView({
         </div>
       </div>
 
-      {/* Left-Edge Balanced Column (Art Styles + Achievements + Military Ranks) */}
+      {/* Left-Edge Balanced Column (Achievements + Military Ranks) */}
       <div className="absolute left-2 top-[110px] z-20 flex flex-col gap-1.5 max-h-[calc(100%-225px-var(--safe-bottom))] overflow-y-auto">
-        <button
-          type="button"
-          onClick={() => {
-            audioEngine.play('click');
-            hapticsEngine.trigger('light');
-            setShowArtStyles(true);
-          }}
-          className="lobby-shortcut-badge w-[48px] h-[48px] flex flex-col items-center justify-center shrink-0 cursor-pointer"
-        >
-          <div className="relative z-10 flex flex-col items-center justify-center">
-            <Palette className="w-[19px] h-[19px] text-[#FFE59B] drop-shadow-[0_2px_1px_rgba(0,0,0,0.9)]" />
-            <span className="mt-0.5 text-[8.5px] font-black text-[#F6ECD6] comic-text-stroke leading-none whitespace-nowrap">
-              {save.locale === 'zh' ? '美术风格' : 'Styles'}
-            </span>
-          </div>
-        </button>
-
         {leftShortcuts.map((item) => (
           <button
             key={item.tab}
@@ -227,12 +207,6 @@ export function LobbyView({
         </button>
       </div>
 
-      {showArtStyles && (
-        <ArtStyleGalleryModal
-          locale={save.locale}
-          onClose={() => setShowArtStyles(false)}
-        />
-      )}
     </div>
   );
 }

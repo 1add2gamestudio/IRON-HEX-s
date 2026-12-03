@@ -16,13 +16,17 @@ import {
   applyRewardGrant,
   canPromoteUnit,
   claimCheckIn,
+  getRedDotCounts,
   normalizeActiveDeck,
   promoteUnit,
   settleBattleResult,
+  spinLuckyWheel,
   toggleDeckUnit,
   upgradeKeep,
   upgradeUnit,
 } from '../metaRules';
+import { FEATURES } from '../../config/features';
+import { monetizationService } from '../../services/monetization';
 import { LEVEL_MILESTONES, RANKS } from '../../data/rewards';
 import { formatStageCode, getStageDef, STAGES } from '../../data/stages';
 import {
@@ -1018,6 +1022,49 @@ test('Phase 3 #16: Epic/Legendary spawn shockwave & banner + enemy building demo
     'breach_streak',
     'Demolishing 2 enemy buildings must trigger the breach_streak tactical banner'
   );
+});
+
+test('Release polish: scarce 2-3 gold mines per side across all 20 stages and free-launch monetization switches', () => {
+  // 1. Every single stage (1..20) across all 4 topologies strictly has 2 to 3 mines per side (symmetric)
+  for (const st of STAGES) {
+    const map = buildIslandMap(st.topology, st.id, 1, 1);
+    const playerMines = [...map.tiles.values()].filter((t) => t.owner === 'player' && t.intent === 'mine');
+    const enemyMines = [...map.tiles.values()].filter((t) => t.owner === 'enemy' && t.intent === 'mine');
+    assert.ok(
+      playerMines.length >= 2 && playerMines.length <= 3,
+      `Stage ${st.id} (${st.topology}) expected 2-3 player mines, got ${playerMines.length}`
+    );
+    assert.ok(
+      enemyMines.length >= 2 && enemyMines.length <= 3,
+      `Stage ${st.id} (${st.topology}) expected 2-3 enemy mines, got ${enemyMines.length}`
+    );
+    assert.equal(
+      playerMines.length,
+      enemyMines.length,
+      `Stage ${st.id} (${st.topology}) player & enemy mine counts must stay symmetric`
+    );
+  }
+
+  // Stage 1 tutorial barracks remain 50g barracks
+  const stage1 = buildIslandMap('rustwater', 1, 1, 1);
+  assert.equal(stage1.tiles.get(stage1.leftBarracksKey)?.intent, 'barracks');
+  assert.equal(stage1.tiles.get(stage1.rightBarracksKey)?.intent, 'barracks');
+
+  // 2. Global free-launch switches block paid IAP and ad placements cleanly
+  assert.equal(FEATURES.ENABLE_IAP, false);
+  assert.equal(FEATURES.ENABLE_ADS, false);
+
+  const save = createDefaultSave();
+  save.totalMatches = 4;
+  assert.equal(monetizationService.applySimulatedPurchase(save, 'starter_foundry_pack'), null);
+  assert.equal(monetizationService.shouldShowInterstitial(save, 5), false);
+  assert.equal(getRedDotCounts(save).shop, false);
+
+  // Lucky wheel: daily free spin works, ad extra spin is blocked
+  const now = Date.UTC(2026, 11, 1);
+  assert.equal(spinLuckyWheel(save, true, () => 0.2, now), null);
+  const freeSpin = spinLuckyWheel(save, false, () => 0.2, now);
+  assert.ok(freeSpin !== null, 'Daily free wheel spin must still work when ENABLE_ADS is false');
 });
 
 

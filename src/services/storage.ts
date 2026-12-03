@@ -118,14 +118,11 @@ export function loadSave(): SaveData {
         : 0;
     const baseCrystals = typeof restParsed.crystals === 'number' ? restParsed.crystals : base.crystals;
     const rawDeck = Array.isArray(restParsed.activeDeck) ? restParsed.activeDeck : base.activeDeck;
-    const mergedSettings = { ...base.settings, ...(restParsed.settings ?? {}) };
-    if (
-      mergedSettings.audioTheme !== 'foundry' &&
-      mergedSettings.audioTheme !== 'jazz' &&
-      mergedSettings.audioTheme !== 'synth'
-    ) {
-      mergedSettings.audioTheme = 'foundry';
-    }
+    const mergedSettings = {
+      ...base.settings,
+      ...(restParsed.settings ?? {}),
+      audioTheme: 'foundry' as const,
+    };
     return {
       ...base,
       ...restParsed,
