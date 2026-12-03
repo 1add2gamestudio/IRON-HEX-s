@@ -90,6 +90,7 @@ export class BattleEngine {
   private readonly tutMineKey: string;
   private readonly tutLeftKey: string;
   private readonly tutRightKey: string;
+  private tutorialPostTimer = 0;
 
   private aiTimer = 1.1;
   private consecutiveEmptyMystery = 0;
@@ -216,6 +217,11 @@ export class BattleEngine {
 
   public skipTutorial(): void {
     this.tutorial = { active: false, stepIndex: 4, targetTileKey: null };
+    this.tutorialPostTimer = 0;
+  }
+
+  public isTutorialLocked(): boolean {
+    return this.tutorial.active && this.tutorial.targetTileKey !== null;
   }
 
   public canPlayerFlip(tileKey: string): boolean {
@@ -269,7 +275,11 @@ export class BattleEngine {
       this.tutorial = { active: true, stepIndex: 2, targetTileKey: this.tutRightKey };
     } else if (this.tutorial.stepIndex === 2 && tileKey === this.tutRightKey) {
       this.tutorial = { active: true, stepIndex: 3, targetTileKey: null };
+      this.tutorialPostTimer = 5.0;
       this.events.onTutorialComplete?.();
+    } else if (this.tutorial.stepIndex === 3) {
+      this.tutorial = { active: false, stepIndex: 4, targetTileKey: null };
+      this.tutorialPostTimer = 0;
     }
   }
 
@@ -415,6 +425,18 @@ export class BattleEngine {
     if (this.outcome !== 'ongoing') return;
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
+
+    if (this.tutorial.active && this.tutorial.stepIndex === 3 && this.tutorialPostTimer > 0) {
+      this.tutorialPostTimer = Math.max(0, this.tutorialPostTimer - dt);
+      if (this.tutorialPostTimer <= 0) {
+        this.tutorial = { active: false, stepIndex: 4, targetTileKey: null };
+      }
+    }
+
+    // Freeze battle countdown & enemy pressure while waiting on mandatory guided steps (0–2)
+    if (this.isTutorialLocked()) {
       return;
     }
 
@@ -596,7 +618,7 @@ export class BattleEngine {
   }
 
   private updateAi(dt: number, isOverclock: boolean): void {
-    if (this.tutorial.active && this.tutorial.stepIndex < 2) return;
+    if (this.isTutorialLocked()) return;
     this.aiTimer -= dt;
     if (this.aiTimer > 0) return;
 

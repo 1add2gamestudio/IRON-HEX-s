@@ -778,59 +778,158 @@ export function drawTutorialPointer(
   cam: CameraTransform,
   time: number,
   viewW = 430,
-  viewH = 860
+  viewH = 860,
+  tapLabel = 'TAP HERE',
+  nudgeFlash = 0
 ): void {
   const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
-  const bob = Math.sin(time * 7.5) * 7;
-  const spotR = cam.scale * 1.62;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 6.5);
+  const nudgeBoost = Math.max(0, Math.min(1, nudgeFlash));
+  const rx = cam.scale * 1.14;
+  const ry = cam.scale * 1.02;
 
   ctx.save();
 
-  // Soft dark spotlight scrim with an even-odd circular cutout focusing eyes directly on the target hex
-  ctx.fillStyle = 'rgba(3, 8, 12, 0.44)';
+  // 1. Deep modal spotlight scrim (78%–86% dark) with a crisp hexagonal cutout tightly framing ONLY the target hex
+  ctx.fillStyle = `rgba(2, 6, 10, ${(0.78 + nudgeBoost * 0.08).toFixed(3)})`;
   ctx.beginPath();
-  ctx.rect(-40, -40, viewW + 80, viewH + 80);
-  ctx.arc(sx, sy, spotR, 0, Math.PI * 2, true);
+  ctx.rect(-60, -60, viewW + 120, viewH + 120);
+  // Trace counter-clockwise hex aperture for clean even-odd cutout
+  for (let i = HEX_UNIT_VERTS.length - 1; i >= 0; i--) {
+    const vx = sx + rx * HEX_UNIT_VERTS[i].x;
+    const vy = sy + ry * HEX_UNIT_VERTS[i].y;
+    if (i === HEX_UNIT_VERTS.length - 1) ctx.moveTo(vx, vy);
+    else ctx.lineTo(vx, vy);
+  }
+  ctx.closePath();
   ctx.fill('evenodd');
 
-  // Expanding concentric golden pulse rings around the target hex
-  for (let k = 0; k < 2; k++) {
-    const phase = (time * 1.35 + k * 0.5) % 1;
-    const ringR = cam.scale * (0.95 + phase * 0.9);
-    ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - phase) * 0.85})`;
-    ctx.lineWidth = 3.2 * (1 - phase * 0.5);
+  // 2. Warm golden spotlight halo right around the cutout so eyes snap straight to the target hex
+  const halo = ctx.createRadialGradient(sx, sy, cam.scale * 0.72, sx, sy, cam.scale * 2.55);
+  halo.addColorStop(0, `rgba(250, 204, 21, ${(0.24 + pulse * 0.14 + nudgeBoost * 0.2).toFixed(3)})`);
+  halo.addColorStop(0.55, `rgba(250, 204, 21, ${(0.1 + nudgeBoost * 0.12).toFixed(3)})`);
+  halo.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(sx, sy, cam.scale * 2.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. Vivid pulsing golden hexagonal lock-on frame around the exact target tile
+  const frameScale = 1.04 + pulse * 0.06 + nudgeBoost * 0.12;
+  traceHexPath(ctx, sx, sy, cam.scale * frameScale, cam.scale * 0.89 * frameScale);
+  ctx.strokeStyle = nudgeBoost > 0.1 ? '#FFFFFF' : '#FDE047';
+  ctx.lineWidth = 4.2 + pulse * 1.4 + nudgeBoost * 2.5;
+  ctx.stroke();
+
+  traceHexPath(ctx, sx, sy, cam.scale * (frameScale + 0.08), cam.scale * 0.89 * (frameScale + 0.08));
+  ctx.strokeStyle = `rgba(250, 204, 21, ${(0.55 + pulse * 0.35).toFixed(3)})`;
+  ctx.lineWidth = 2.0;
+  ctx.stroke();
+
+  // 4. Three expanding concentric golden radar ripples
+  for (let k = 0; k < 3; k++) {
+    const phase = (time * 1.45 + k / 3) % 1;
+    const ringR = cam.scale * (0.98 + phase * 1.35);
+    ctx.strokeStyle = `rgba(254, 240, 138, ${((1 - phase) * (0.85 + nudgeBoost * 0.15)).toFixed(3)})`;
+    ctx.lineWidth = (3.4 + nudgeBoost * 1.5) * (1 - phase * 0.55);
     ctx.beginPath();
     ctx.ellipse(sx, sy, ringR, ringR * 0.87, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Bold bouncing golden chevron arrow pointing straight onto the target tile
-  ctx.translate(sx, sy - cam.scale * 1.08 + bob);
-  ctx.fillStyle = 'rgba(4, 7, 10, 0.65)';
+  // 5. Crisp pulsing tap-point ripple right on the tile center
+  const tapPhase = (time * 2.2) % 1;
+  ctx.strokeStyle = `rgba(255, 255, 255, ${((1 - tapPhase) * 0.88).toFixed(3)})`;
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(0, 22);
-  ctx.lineTo(-16, -2);
-  ctx.lineTo(-6, -2);
-  ctx.lineTo(-6, -22);
-  ctx.lineTo(6, -22);
-  ctx.lineTo(6, -2);
-  ctx.lineTo(16, -2);
+  ctx.arc(sx, sy, cam.scale * (0.14 + tapPhase * 0.42), 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 6. Bold bouncing golden chevron arrow + stenciled "点击这里 / TAP HERE" callout tag right above the hex
+  const bob = Math.sin(time * 8.2) * 8 - nudgeBoost * 9;
+  const arrowY = sy - cam.scale * 1.18 + bob;
+  const arrowScale = 1 + nudgeBoost * 0.18;
+
+  ctx.save();
+  ctx.translate(sx, arrowY);
+  ctx.scale(arrowScale, arrowScale);
+
+  // Drop shadow behind arrow
+  ctx.fillStyle = 'rgba(2, 6, 10, 0.78)';
+  ctx.beginPath();
+  ctx.moveTo(0, 26);
+  ctx.lineTo(-20, -2);
+  ctx.lineTo(-8, -2);
+  ctx.lineTo(-8, -26);
+  ctx.lineTo(8, -26);
+  ctx.lineTo(8, -2);
+  ctx.lineTo(20, -2);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = '#FAD02C';
+  // Vivid golden arrow with bold dieselpunk ink outline
+  const arrowGrad = ctx.createLinearGradient(0, -26, 0, 22);
+  arrowGrad.addColorStop(0, '#FEF08A');
+  arrowGrad.addColorStop(0.55, '#FACC15');
+  arrowGrad.addColorStop(1, '#EA580C');
+  ctx.fillStyle = arrowGrad;
   ctx.strokeStyle = DIESEL_PALETTE.ink;
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3.6;
   ctx.beginPath();
-  ctx.moveTo(0, 18);
-  ctx.lineTo(-14, -4);
-  ctx.lineTo(-5, -4);
-  ctx.lineTo(-5, -22);
-  ctx.lineTo(5, -22);
-  ctx.lineTo(5, -4);
-  ctx.lineTo(14, -4);
+  ctx.moveTo(0, 22);
+  ctx.lineTo(-17, -4);
+  ctx.lineTo(-6.5, -4);
+  ctx.lineTo(-6.5, -24);
+  ctx.lineTo(6.5, -24);
+  ctx.lineTo(6.5, -4);
+  ctx.lineTo(17, -4);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  // High-contrast stenciled chamfered callout badge above the arrow
+  const fontSize = Math.max(13, Math.round(cam.scale * 0.42));
+  ctx.font = `900 ${fontSize}px "Barlow Condensed", "PingFang SC", sans-serif`;
+  const textW = ctx.measureText(tapLabel).width;
+  const tagW = Math.max(82, textW + 24);
+  const tagH = Math.max(26, fontSize + 12);
+  const tagY = -28 - tagH;
+  const ch = 6;
+
+  ctx.fillStyle = '#090D0F';
+  ctx.beginPath();
+  ctx.moveTo(-tagW / 2 + ch, tagY + 3);
+  ctx.lineTo(tagW / 2 - ch, tagY + 3);
+  ctx.lineTo(tagW / 2, tagY + ch + 3);
+  ctx.lineTo(tagW / 2, tagY + tagH - ch + 3);
+  ctx.lineTo(tagW / 2 - ch, tagY + tagH + 3);
+  ctx.lineTo(-tagW / 2 + ch, tagY + tagH + 3);
+  ctx.lineTo(-tagW / 2, tagY + tagH - ch + 3);
+  ctx.lineTo(-tagW / 2, tagY + ch + 3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = nudgeBoost > 0.15 ? '#FEF08A' : '#FACC15';
+  ctx.strokeStyle = DIESEL_PALETTE.ink;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(-tagW / 2 + ch, tagY);
+  ctx.lineTo(tagW / 2 - ch, tagY);
+  ctx.lineTo(tagW / 2, tagY + ch);
+  ctx.lineTo(tagW / 2, tagY + tagH - ch);
+  ctx.lineTo(tagW / 2 - ch, tagY + tagH);
+  ctx.lineTo(-tagW / 2 + ch, tagY + tagH);
+  ctx.lineTo(-tagW / 2, tagY + tagH - ch);
+  ctx.lineTo(-tagW / 2, tagY + ch);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#120C04';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(tapLabel, 0, tagY + tagH * 0.52);
+
+  ctx.restore();
   ctx.restore();
 }

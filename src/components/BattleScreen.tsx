@@ -57,6 +57,8 @@ export function BattleScreen({
   const [snap, setSnap] = useState<BattleSnapshot | null>(null);
   const [result, setResult] = useState<BattleSettlement | null>(null);
   const [doubled, setDoubled] = useState(false);
+  const [tutorialNudged, setTutorialNudged] = useState(false);
+  const nudgeTimerRef = useRef<number | null>(null);
 
   const stageCode = formatStageCode(stage);
 
@@ -96,15 +98,26 @@ export function BattleScreen({
           setResult(settled);
         }
       },
-      (isOv) => setOverviewMode(isOv)
+      (isOv) => setOverviewMode(isOv),
+      copy.battle.tutorialTapHere,
+      () => {
+        setTutorialNudged(true);
+        if (nudgeTimerRef.current !== null) window.clearTimeout(nudgeTimerRef.current);
+        nudgeTimerRef.current = window.setTimeout(() => setTutorialNudged(false), 450);
+      }
     );
     controllerRef.current = controller;
     controller.start();
 
     return () => {
+      if (nudgeTimerRef.current !== null) window.clearTimeout(nudgeTimerRef.current);
       controller.destroy();
     };
   }, [stage.id, bonusGold, enableTutorial]);
+
+  useEffect(() => {
+    controllerRef.current?.setTapHereLabel(copy.battle.tutorialTapHere);
+  }, [copy.battle.tutorialTapHere]);
 
   useEffect(() => {
     controllerRef.current?.setPaused(paused);
@@ -133,6 +146,9 @@ export function BattleScreen({
     ? Math.round((snap.playerTileCount / Math.max(1, snap.playerTileCount + snap.enemyTileCount)) * 100)
     : 50;
   const enemyPct = 100 - playerPct;
+  const isTutorialLocked = Boolean(
+    snap?.tutorial.active && snap.tutorial.targetTileKey && snap.outcome === 'ongoing'
+  );
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#0D2129]">
@@ -142,18 +158,24 @@ export function BattleScreen({
       {/* Perfectly Symmetric 3-Column Forged Cast-Iron Top Battle Rail (Dead-Center Brass War Clock) */}
       {snap && (
         <div className="battle-hud-fast pointer-events-none absolute top-0 inset-x-0 z-10 space-y-1">
-          <div className="relative iron-bar-rail border-b-[3px] border-[#B5883B] px-2 safe-pt-battle pb-1.5 grid grid-cols-[44px_1fr_44px] items-center gap-1.5 pointer-events-auto">
+          <div
+            className={`relative iron-bar-rail border-b-[3px] border-[#B5883B] px-2 safe-pt-battle pb-1.5 grid grid-cols-[44px_1fr_44px] items-center gap-1.5 transition-opacity duration-200 ${
+              isTutorialLocked ? 'pointer-events-none opacity-30' : 'pointer-events-auto'
+            }`}
+          >
             {/* Left 44px Control: Overview / Focus Camera Toggle (Balances Right Pause Button) */}
             <button
               type="button"
+              disabled={isTutorialLocked}
               onClick={() => {
+                if (isTutorialLocked) return;
                 audioEngine.play('click');
                 hapticsEngine.trigger('selection');
                 const next = controllerRef.current?.toggleOverviewMode() ?? false;
                 setOverviewMode(next);
               }}
               aria-label={overviewMode ? copy.battle.focusBtn : copy.battle.overviewBtn}
-              className="relative w-11 h-11 flex flex-col items-center justify-center shrink-0 cursor-pointer iron-plate-shadow-sm transition-transform duration-100 hover:brightness-115 active:translate-y-0.5"
+              className="relative w-11 h-11 flex flex-col items-center justify-center shrink-0 cursor-pointer iron-plate-shadow-sm transition-transform duration-100 hover:brightness-115 active:translate-y-0.5 disabled:cursor-default"
             >
               {uiSkins.badgeSquare ? (
                 <img
@@ -252,9 +274,9 @@ export function BattleScreen({
             {/* Right 44px Control: Pause Button */}
             <button
               type="button"
-              disabled={snap.outcome !== 'ongoing'}
+              disabled={snap.outcome !== 'ongoing' || isTutorialLocked}
               onClick={() => {
-                if (snap.outcome !== 'ongoing') return;
+                if (snap.outcome !== 'ongoing' || isTutorialLocked) return;
                 audioEngine.play('click');
                 hapticsEngine.trigger('light');
                 setPaused(true);
@@ -320,31 +342,64 @@ export function BattleScreen({
               </div>
             )}
 
-          {/* Stage 1 Single-Sentence Tutorial Banner (flows below top battle rail so it clears Dynamic Island) */}
+          {/* Stage 1 Prominent Forced-Focus Tutorial Order Card */}
           {snap.tutorial.active && snap.outcome === 'ongoing' && (
-            <div className="pointer-events-auto mx-2.5 mt-1 comic-panel-brass iron-chamfer-sm px-3 py-2 flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-amber-100 leading-snug">
+            <div
+              className={`pointer-events-auto relative z-30 mx-2.5 mt-2 bg-[#141D22]/96 border-2 border-[#FACC15] iron-chamfer-sm px-3.5 py-2.5 shadow-[0_0_28px_rgba(250,204,21,0.42)] transition-transform duration-150 ${
+                tutorialNudged ? 'scale-[1.03] brightness-125' : 'scale-100'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 bg-[#FACC15] text-[#140E04] font-display font-black text-[11px] tracking-wider uppercase leading-none">
+                    {snap.tutorial.stepIndex < 3
+                      ? `${copy.battle.tutorialStepTag} ${snap.tutorial.stepIndex + 1}/3`
+                      : copy.battle.tutorialReadyTag}
+                  </span>
+                  {snap.tutorial.stepIndex < 3 && (
+                    <div className="flex items-center gap-1" aria-hidden="true">
+                      {[0, 1, 2].map((idx) => (
+                        <span
+                          key={idx}
+                          className={`h-1.5 w-5 transition-colors ${
+                            idx <= snap.tutorial.stepIndex ? 'bg-[#FACC15]' : 'bg-slate-700'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.play('click');
+                    engineRef.current?.skipTutorial();
+                    onTutorialDone();
+                    setSnap(engineRef.current?.getSnapshot() ?? null);
+                  }}
+                  className="comic-btn-steel iron-chamfer-sm px-2.5 py-1 text-[11px] font-bold shrink-0 cursor-pointer"
+                >
+                  {copy.battle.skipGuide}
+                </button>
+              </div>
+              <p className="text-[13.5px] font-extrabold text-[#FFF9DB] leading-snug">
                 {copy.battle.tutorialSteps[Math.min(snap.tutorial.stepIndex, 3)]}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  audioEngine.play('click');
-                  engineRef.current?.skipTutorial();
-                  onTutorialDone();
-                  setSnap(engineRef.current?.getSnapshot() ?? null);
-                }}
-                className="comic-btn-steel iron-chamfer-sm px-2.5 py-1 text-[11px] font-bold shrink-0 cursor-pointer"
-              >
-                {copy.battle.skipGuide}
-              </button>
             </div>
           )}
         </div>
       )}
 
-      {/* Bottom Battle HUD: Deployed Squad with Recessed XP Gauges + Brass Gold Console */}
-      {snap && <BattleBottomHud snap={snap} save={save} copy={copy} />}
+      {/* Bottom Battle HUD: Dimmed & Locked during mandatory tutorial steps so player eyes stay strictly on the spotlight hex */}
+      {snap && (
+        <div
+          className={`transition-opacity duration-200 ${
+            isTutorialLocked ? 'opacity-25 pointer-events-none' : ''
+          }`}
+        >
+          <BattleBottomHud snap={snap} save={save} copy={copy} />
+        </div>
+      )}
 
       {/* Pause Modal */}
       {paused && snap?.outcome === 'ongoing' && (

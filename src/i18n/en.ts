@@ -74,6 +74,9 @@ export interface GameCopy {
     retry: string;
     backLobby: string;
     skipGuide: string;
+    tutorialTapHere: string;
+    tutorialStepTag: string;
+    tutorialReadyTag: string;
     tutorialSteps: string[];
     stage2Hint: string;
     popMine: string;
@@ -359,11 +362,14 @@ export const en: GameCopy = {
     retry: 'Try Again',
     backLobby: 'Citadel',
     skipGuide: 'Skip',
+    tutorialTapHere: 'TAP HERE',
+    tutorialStepTag: 'GUIDE',
+    tutorialReadyTag: 'FREE PLAY',
     tutorialSteps: [
       'Tap the glowing tile beside your Core to ignite your first Gold Foundry.',
       'Flip the left 50g tile to raise a Barracks — troops march automatically.',
       'Open a second Barracks on the right flank to split enemy defenders.',
-      'Push forward and destroy the Enemy Core Reactor to win instantly!',
+      'Guide complete! Push forward and destroy the Enemy Core Reactor to win!',
     ],
     stage2Hint: 'Tip: Sentry Turrets guard your Core; 25g "?" plates are risky blind boxes.',
     popMine: 'FOUNDRY!',

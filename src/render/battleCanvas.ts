@@ -105,13 +105,18 @@ export class BattleCanvasController {
   private outcomeSettled = false;
   private onSnapshot: () => void;
   private onOverviewChange?: (overview: boolean) => void;
+  private onTutorialNudge?: () => void;
+  private tapHereLabel: string;
+  private tutorialNudgeUntil = 0;
   private snapshotAccum = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
     engine: BattleEngine,
     onSnapshot: () => void,
-    onOverviewChange?: (overview: boolean) => void
+    onOverviewChange?: (overview: boolean) => void,
+    tapHereLabel = 'TAP HERE',
+    onTutorialNudge?: () => void
   ) {
     spriteAtlas.init();
     this.canvas = canvas;
@@ -121,6 +126,8 @@ export class BattleCanvasController {
     this.engine = engine;
     this.onSnapshot = onSnapshot;
     this.onOverviewChange = onOverviewChange;
+    this.tapHereLabel = tapHereLabel;
+    this.onTutorialNudge = onTutorialNudge;
 
     // Hex tile positions are immutable — sort once for painter's order!
     this.sortedTiles = [...this.engine.tiles.values()].sort((a, b) => a.y - b.y);
@@ -159,7 +166,15 @@ export class BattleCanvasController {
     }
   }
 
+  public setTapHereLabel(label: string): void {
+    this.tapHereLabel = label;
+  }
+
   public toggleOverviewMode(): boolean {
+    if (this.engine.isTutorialLocked()) {
+      this.triggerTutorialNudge();
+      return false;
+    }
     const next = !this.overviewMode;
     this.setOverviewModeState(next);
     this.velX = 0;
@@ -173,6 +188,12 @@ export class BattleCanvasController {
       this.focusPlayerFrontline();
     }
     return this.overviewMode;
+  }
+
+  private triggerTutorialNudge(): void {
+    this.tutorialNudgeUntil = performance.now() / 1000 + 0.55;
+    hapticsEngine.trigger('light');
+    this.onTutorialNudge?.();
   }
 
   public focusPlayerFrontline(): void {
@@ -305,12 +326,17 @@ export class BattleCanvasController {
         this.updateCameraTransform();
       }
 
-      // Gentle auto-focus on tutorial target tile while Stage 1 guide is active
-      if (this.engine.tutorial.active && this.engine.tutorial.targetTileKey && this.dragPointerId === null) {
+      // Strict auto-focus & tactical zoom lock on tutorial target tile while Stage 1 guide step is active
+      if (this.engine.isTutorialLocked() && this.engine.tutorial.targetTileKey) {
         const tutTile = this.engine.tiles.get(this.engine.tutorial.targetTileKey);
         if (tutTile) {
-          this.camFocusX += (tutTile.x - this.camFocusX) * Math.min(1, rawDt * 4.5);
-          this.camFocusY += (tutTile.y - 1.2 - this.camFocusY) * Math.min(1, rawDt * 4.5);
+          this.setOverviewModeState(false);
+          this.velX = 0;
+          this.velY = 0;
+          const lerp = Math.min(1, rawDt * 6.5);
+          this.camScale += (this.tacticalScale - this.camScale) * lerp;
+          this.camFocusX += (tutTile.x - this.camFocusX) * lerp;
+          this.camFocusY += (tutTile.y - 0.7 - this.camFocusY) * lerp;
           this.clampCamera();
           this.updateCameraTransform();
         }
@@ -495,7 +521,7 @@ export class BattleCanvasController {
       this.dragged = false;
       this.velX = 0;
       this.velY = 0;
-    } else if (this.activePointers.size === 2) {
+    } else if (this.activePointers.size === 2 && !this.engine.isTutorialLocked()) {
       const pts = [...this.activePointers.values()];
       this.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
       this.pinchStartScale = this.camScale;
@@ -506,6 +532,11 @@ export class BattleCanvasController {
   private handlePointerMove = (e: PointerEvent): void => {
     if (!this.activePointers.has(e.pointerId)) return;
     this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Disable camera panning & pinch-zooming completely during mandatory tutorial steps
+    if (this.engine.isTutorialLocked()) {
+      return;
+    }
 
     if (this.activePointers.size === 2) {
       const pts = [...this.activePointers.values()];
@@ -577,6 +608,23 @@ export class BattleCanvasController {
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
       const { wx, wy } = screenToWorld(sx, sy, this.cam);
+
+      // Hard spotlight lock during guided tutorial steps: ONLY the highlighted target hex responds!
+      if (this.engine.isTutorialLocked()) {
+        const tutKey = this.engine.tutorial.targetTileKey!;
+        const targetTile = this.engine.tiles.get(tutKey);
+        if (targetTile && Math.hypot(wx - targetTile.x, wy - targetTile.y) <= 1.28) {
+          if (this.engine.flipTileByPlayer(tutKey)) {
+            this.sceneDirty = true;
+            this.tutorialNudgeUntil = 0;
+            this.onSnapshot();
+          }
+        } else {
+          this.triggerTutorialNudge();
+        }
+        return;
+      }
+
       const key = findNearestTileKey(wx, wy, this.engine.tiles, 1.05);
       if (key) {
         if (this.engine.flipTileByPlayer(key)) {
@@ -609,6 +657,7 @@ export class BattleCanvasController {
   private handleWheel = (e: WheelEvent): void => {
     e.preventDefault();
     if (this.paused || this.engine.outcome !== 'ongoing') return;
+    if (this.engine.isTutorialLocked()) return;
     const zoomFactor = e.deltaY < 0 ? 1.1 : 0.91;
     this.camScale = Math.max(this.minScale, Math.min(this.maxScale, this.camScale * zoomFactor));
     this.setOverviewModeState(this.camScale <= this.minScale + 0.5);
@@ -723,16 +772,27 @@ export class BattleCanvasController {
     // 8. Particles & Floating Numbers
     drawParticlesAndFloats(ctx, this.engine.particles, this.engine.floatingTexts, this.cam);
 
-    if (tutKey) {
-      const targetTile = this.engine.tiles.get(tutKey);
-      if (targetTile) {
-        drawTutorialPointer(ctx, targetTile, this.cam, time, w, h);
-      }
-    }
-
     if (shaking) {
       ctx.restore();
     }
     drawBattleAtmosphereOverlay(ctx, w, h, time, topo);
+
+    // Draw forced-focus tutorial spotlight ABOVE atmosphere overlay so ONLY the target hex pops brightly
+    if (tutKey) {
+      const targetTile = this.engine.tiles.get(tutKey);
+      if (targetTile) {
+        const nudgeRemaining = Math.max(0, (this.tutorialNudgeUntil - time) / 0.55);
+        drawTutorialPointer(
+          ctx,
+          targetTile,
+          this.cam,
+          time,
+          w,
+          h,
+          this.tapHereLabel,
+          nudgeRemaining
+        );
+      }
+    }
   }
 }

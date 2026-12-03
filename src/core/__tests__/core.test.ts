@@ -1067,6 +1067,53 @@ test('Release polish: scarce 2-3 gold mines per side across all 20 stages and fr
   assert.ok(freeSpin !== null, 'Daily free wheel spin must still work when ENABLE_ADS is false');
 });
 
+test('Tutorial lock: strictly blocks off-target tiles, freezes clock during steps 0-2, and auto-dismisses completion banner', () => {
+  const save = createDefaultSave();
+  const engine = new BattleEngine({
+    stage: getStageDef(1),
+    save,
+    enableTutorial: true,
+  });
+
+  // Step 0: locked on starter mine; other frontier tiles are rejected and clock stays frozen
+  assert.equal(engine.isTutorialLocked(), true);
+  const mineKey = engine.tutorial.targetTileKey!;
+  const otherFrontier = [...engine.tiles.values()].find(
+    (t) =>
+      t.key !== mineKey &&
+      !t.revealed &&
+      t.owner === 'player' &&
+      engine.isPlayerTileFrontier(t.key)
+  )!;
+  assert.ok(otherFrontier, 'Should find another player frontier tile to test rejection');
+  assert.equal(engine.canPlayerFlip(otherFrontier.key), false);
+  assert.equal(engine.flipTileByPlayer(otherFrontier.key), false);
+
+  const clockBefore = engine.timeRemaining;
+  for (let i = 0; i < 20; i++) engine.step(0.05);
+  assert.equal(engine.timeRemaining, clockBefore, 'Match clock must stay paused during guided steps');
+
+  // Complete Steps 0 -> 1 -> 2
+  assert.equal(engine.flipTileByPlayer(mineKey), true);
+  assert.equal(engine.tutorial.stepIndex, 1);
+  assert.equal(engine.isTutorialLocked(), true);
+
+  const leftKey = engine.tutorial.targetTileKey!;
+  assert.equal(engine.flipTileByPlayer(leftKey), true);
+  assert.equal(engine.tutorial.stepIndex, 2);
+  assert.equal(engine.isTutorialLocked(), true);
+
+  const rightKey = engine.tutorial.targetTileKey!;
+  assert.equal(engine.flipTileByPlayer(rightKey), true);
+  assert.equal(engine.tutorial.stepIndex, 3);
+  assert.equal(engine.isTutorialLocked(), false, 'Completing step 2 must unlock full free play');
+
+  // Clock resumes immediately and step 3 completion banner auto-dismisses after 5 seconds
+  for (let i = 0; i < 110; i++) engine.step(0.05);
+  assert.ok(engine.timeRemaining < clockBefore, 'Match clock must resume once guided steps finish');
+  assert.equal(engine.tutorial.active, false, 'Step 3 completion banner should auto-dismiss after 5s');
+});
+
 
 
 
