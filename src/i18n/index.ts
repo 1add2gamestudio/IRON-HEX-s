@@ -3,7 +3,7 @@ import { en, type GameCopy } from './en';
 import { zh } from './zh';
 
 // Switch to 'en' and remove the zh import/file before global English-only launch.
-export const DEFAULT_LOCALE: Locale = 'zh';
+export const DEFAULT_LOCALE: Locale = 'en';
 
 const DICTIONARIES: Record<Locale, GameCopy> = {
   zh,
