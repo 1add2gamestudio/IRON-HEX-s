@@ -3,6 +3,7 @@ import type { HapticStrength } from '../platform/haptics';
 import type {
   BattleOutcome,
   BattleSnapshot,
+  EliteRevealEvent,
   FloatingText,
   HexTile,
   Particle,
@@ -34,7 +35,9 @@ const GARRISON_RARITY_PRIORITY: Record<Rarity, number> = {
 };
 
 export interface BattleEvents {
-  onSfx?: (kind: 'flip' | 'coin' | 'spawn' | 'hit' | 'boom' | 'victory' | 'defeat' | 'epic_reveal') => void;
+  onSfx?: (
+    kind: 'flip' | 'coin' | 'spawn' | 'hit' | 'boom' | 'victory' | 'defeat' | 'epic_reveal' | 'legendary'
+  ) => void;
   onHaptic?: (strength: HapticStrength) => void;
   onTutorialComplete?: () => void;
 }
@@ -105,7 +108,8 @@ export class BattleEngine {
   private enemyGarrison50Triggered = false;
   private enemyGarrison25Triggered = false;
   private lastKeepHitHapticSec = -10;
-  private lastEliteCalloutSec = -10;
+  private eliteRevealSeq = 0;
+  private lastEliteReveal: EliteRevealEvent | null = null;
   private cachedConnVersion = -1;
   private playerConnectedKeys = new Set<string>();
   private enemyConnectedKeys = new Set<string>();
@@ -146,8 +150,8 @@ export class BattleEngine {
     ) as Record<UnitId, number>;
 
     this.playerPassiveIncome = getKeepStats(opts.save.keepLevel).passiveIncome;
-    this.playerGold = (opts.stage.id === 1 ? 70 : 60) + (opts.bonusStartingGold ?? 0);
-    this.aiGold = opts.stage.id === 1 ? 55 : 62 + opts.stage.id * 3;
+    this.playerGold = (opts.stage.id === 1 ? 70 : 50) + (opts.bonusStartingGold ?? 0);
+    this.aiGold = opts.stage.id === 1 ? 50 : 48 + opts.stage.id * 2;
     this.aiTimer = opts.stage.id === 1 ? 2.6 : 1.6;
     this.timeRemaining = opts.stage.matchSeconds;
 
@@ -299,14 +303,8 @@ export class BattleEngine {
     });
 
     tile.building = res.building;
-    if (res.building) {
-      tile.revealed = true;
-    } else {
-      // Cleared Mystery tile immediately converts into an unsealed 50g Barracks site so connected territory can build infinitely
-      tile.revealed = false;
-      tile.intent = 'barracks';
-      tile.cost = 50;
-    }
+    // Every flipped tile stays permanently revealed (25g blank/cache tiles remain open flat territory and never reset)
+    tile.revealed = true;
     this.boardVersion++;
 
     if (owner === 'player') {
@@ -315,16 +313,54 @@ export class BattleEngine {
       }
       if (res.outcome === 'mine') this.minesBuilt++;
       this.playerGold += res.goldRefund;
-      this.events.onSfx?.(res.outcome === 'mine' || res.outcome === 'cache' ? 'coin' : 'flip');
-      const flipHaptic: HapticStrength =
-        res.outcome === 'cache'
-          ? 'success'
-          : res.outcome === 'empty'
-            ? 'light'
-            : tile.cost >= 250 || res.outcome === 'tower'
-              ? 'heavy'
-              : 'medium';
-      this.events.onHaptic?.(flipHaptic);
+
+      const unlockedRarity =
+        res.outcome === 'barracks' && res.unitId ? UNITS[res.unitId].rarity : null;
+      const isEliteUnlock =
+        unlockedRarity === 'epic' || unlockedRarity === 'legendary';
+
+      if (isEliteUnlock && res.unitId) {
+        const isLeg = unlockedRarity === 'legendary';
+        this.eliteRevealSeq++;
+        this.lastEliteReveal = {
+          seq: this.eliteRevealSeq,
+          unitId: res.unitId,
+          rarity: unlockedRarity,
+          tier: tile.cost,
+        };
+        this.shakeIntensity = Math.max(this.shakeIntensity, isLeg ? 6.5 : 3.8);
+        this.events.onSfx?.(isLeg ? 'legendary' : 'epic_reveal');
+        this.events.onHaptic?.(isLeg ? 'celebration' : 'success');
+        appendBurstParticles(
+          this.particles,
+          tile.x,
+          tile.y,
+          isLeg ? '#FACC15' : '#C084FC',
+          1,
+          'ring',
+          this.rng
+        );
+        appendBurstParticles(
+          this.particles,
+          tile.x,
+          tile.y,
+          isLeg ? '#FEF08A' : '#E9D5FF',
+          isLeg ? 16 : 12,
+          'spark',
+          this.rng
+        );
+      } else {
+        this.events.onSfx?.(res.outcome === 'mine' || res.outcome === 'cache' ? 'coin' : 'flip');
+        const flipHaptic: HapticStrength =
+          res.outcome === 'cache'
+            ? 'success'
+            : res.outcome === 'empty'
+              ? 'light'
+              : tile.cost >= 250 || res.outcome === 'tower'
+                ? 'heavy'
+                : 'medium';
+        this.events.onHaptic?.(flipHaptic);
+      }
       this.spawnFlipPop(tile, res.outcome, res.fallbackBoosted);
     } else {
       this.aiGold += res.goldRefund;
@@ -365,13 +401,13 @@ export class BattleEngine {
     }
 
     if (owner === 'player') {
-      const bonusGold = waves === 2 ? 65 : 45;
+      const bonusGold = waves === 2 ? 45 : 30;
       this.playerGold += bonusGold;
       this.addFloat(keepTile.x, keepTile.y - 0.85, `GARRISON +${bonusGold}g!`, '#86EFAC', 1.25);
       this.lastBanner = 'garrison_player';
       this.bannerTimer = 2.8;
     } else {
-      this.aiGold += 35;
+      this.aiGold += 25;
       this.addFloat(keepTile.x, keepTile.y + 0.85, 'ENEMY GARRISON!', '#FCA5A5', 1.2);
       this.lastBanner = 'garrison_enemy';
       this.bannerTimer = 2.6;
@@ -460,7 +496,7 @@ export class BattleEngine {
 
     const mult = isOverclock ? 1.5 : 1.0;
     this.playerGold += this.playerPassiveIncome * mult * playerCatchup * dt;
-    this.aiGold += this.stage.aiGoldPerSec * mult * enemyCatchup * dt;
+    this.aiGold += this.stage.aiGoldPerSec * 0.72 * mult * enemyCatchup * dt;
 
     this.updateAi(dt, isOverclock);
     this.refreshBuildingLists();
@@ -552,19 +588,6 @@ export class BattleEngine {
               this.triggerKeepGarrison('enemy', 1);
             }
           }
-        }
-      },
-      onEliteSpawn: (rarity) => {
-        const cooldownSec = rarity === 'legendary' ? 3.5 : 6.0;
-        if (this.elapsedSec - this.lastEliteCalloutSec >= cooldownSec) {
-          this.lastEliteCalloutSec = this.elapsedSec;
-          this.lastBanner = rarity === 'legendary' ? 'legendary_deploy' : 'elite_deploy';
-          this.bannerTimer = 2.4;
-          this.shakeIntensity = Math.max(this.shakeIntensity, rarity === 'legendary' ? 4.5 : 2.4);
-          this.events.onSfx?.('epic_reveal');
-          this.events.onHaptic?.(rarity === 'legendary' ? 'heavy' : 'medium');
-        } else {
-          this.events.onSfx?.('spawn');
         }
       },
       onBuildingDestroyed: (wasKeep, owner) => {
@@ -721,6 +744,7 @@ export class BattleEngine {
       buildingsDestroyed: this.buildingsDestroyed,
       tutorial: { ...this.tutorial },
       lastBanner: this.lastBanner,
+      eliteReveal: this.lastEliteReveal,
     };
   }
 }

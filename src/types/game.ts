@@ -180,6 +180,13 @@ export interface TutorialStepState {
   targetTileKey: string | null;
 }
 
+export interface EliteRevealEvent {
+  seq: number;
+  unitId: UnitId;
+  rarity: 'epic' | 'legendary';
+  tier: TileCost;
+}
+
 export interface BattleSnapshot {
   stageId: number;
   timeRemaining: number;
@@ -205,6 +212,7 @@ export interface BattleSnapshot {
   buildingsDestroyed: number;
   tutorial: TutorialStepState;
   lastBanner: string | null;
+  eliteReveal: EliteRevealEvent | null;
 }
 
 export interface StageDef {

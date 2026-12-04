@@ -7,10 +7,12 @@ import { audioEngine } from '../platform/audio';
 import { hapticsEngine } from '../platform/haptics';
 import { BattleCanvasController } from '../render/battleCanvas';
 import { spriteAtlas, type UiSkinUrls } from '../render/spriteAtlas';
-import type { BattleSnapshot, SaveData, StageDef } from '../types/game';
+import type { BattleSnapshot, EliteRevealEvent, SaveData, StageDef } from '../types/game';
 import { BattleBottomHud } from './BattleBottomHud';
+import { BattleEliteCutIn } from './BattleEliteCutIn';
 import { BattleResultModal, type BattleSettlement } from './BattleResultModal';
 import { LobbyEmblemIcon } from './ComicIcons';
+import { getActiveMetaGuideStep } from './MetaGuideBanner';
 
 interface BattleScreenProps {
   stage: StageDef;
@@ -58,7 +60,10 @@ export function BattleScreen({
   const [result, setResult] = useState<BattleSettlement | null>(null);
   const [doubled, setDoubled] = useState(false);
   const [tutorialNudged, setTutorialNudged] = useState(false);
+  const [activeCutIn, setActiveCutIn] = useState<EliteRevealEvent | null>(null);
   const nudgeTimerRef = useRef<number | null>(null);
+  const cutInTimerRef = useRef<number | null>(null);
+  const lastCutInSeqRef = useRef(0);
 
   const stageCode = formatStageCode(stage);
 
@@ -68,6 +73,8 @@ export function BattleScreen({
     const canvas = canvasRef.current;
     if (!canvas) return;
     settledRef.current = false;
+    lastCutInSeqRef.current = 0;
+    setActiveCutIn(null);
     setOverviewMode(false);
 
     const engine = new BattleEngine({
@@ -111,9 +118,23 @@ export function BattleScreen({
 
     return () => {
       if (nudgeTimerRef.current !== null) window.clearTimeout(nudgeTimerRef.current);
+      if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
       controller.destroy();
     };
   }, [stage.id, bonusGold, enableTutorial]);
+
+  useEffect(() => {
+    const rev = snap?.eliteReveal;
+    if (!rev || rev.seq === lastCutInSeqRef.current) return;
+    lastCutInSeqRef.current = rev.seq;
+    setActiveCutIn(rev);
+    if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
+    const durationMs = rev.rarity === 'legendary' ? 2300 : 1900;
+    cutInTimerRef.current = window.setTimeout(() => {
+      cutInTimerRef.current = null;
+      setActiveCutIn(null);
+    }, durationMs);
+  }, [snap?.eliteReveal?.seq]);
 
   useEffect(() => {
     controllerRef.current?.setTapHereLabel(copy.battle.tutorialTapHere);
@@ -328,18 +349,6 @@ export function BattleScreen({
             </div>
           )}
 
-          {snap.lastBanner === 'elite_deploy' && (
-            <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm bg-purple-700/95 border-2 border-[#E9D5FF]/80 text-[#F5F3FF] font-display font-extrabold text-xs tracking-wider shadow-lg">
-              {copy.battle.eliteDeploy}
-            </div>
-          )}
-
-          {snap.lastBanner === 'legendary_deploy' && (
-            <div className="mx-auto w-fit px-4 py-1 iron-chamfer-sm comic-btn-hazard font-display font-black text-sm tracking-wider shadow-lg">
-              {copy.battle.legendaryDeploy}
-            </div>
-          )}
-
           {snap.lastBanner === 'breach_streak' && (
             <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm bg-amber-600/95 border-2 border-[#090D0F] text-[#FEF9C3] font-display font-extrabold text-xs tracking-wider shadow-lg">
               {copy.battle.breachStreak}
@@ -463,6 +472,11 @@ export function BattleScreen({
         </div>
       )}
 
+      {/* Non-blocking Purple (LUCKY!) / Gold (SUPER LUCKY!) Unlock Portrait Cut-In */}
+      {activeCutIn && snap?.outcome === 'ongoing' && (
+        <BattleEliteCutIn reveal={activeCutIn} copy={copy} />
+      )}
+
       {/* Victory / Defeat Result Modal with Tiered CG Showcase */}
       {result && snap && snap.outcome !== 'ongoing' && (
         <BattleResultModal
@@ -472,6 +486,7 @@ export function BattleScreen({
           copy={copy}
           currentCrystals={save.crystals}
           doubled={doubled}
+          lockToLobbyGuide={stage.id === 1 && getActiveMetaGuideStep(save) !== null}
           onDoubleCoins={() => {
             onDoubleCoinsAd(result.coinsEarned);
             setDoubled(true);

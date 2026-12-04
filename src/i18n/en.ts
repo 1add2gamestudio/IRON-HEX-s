@@ -50,8 +50,6 @@ export interface GameCopy {
     overclock: string;
     garrisonPlayer: string;
     garrisonEnemy: string;
-    eliteDeploy: string;
-    legendaryDeploy: string;
     breachStreak: string;
     nextPullReady: string;
     nextPullAwayPrefix: string;
@@ -73,6 +71,8 @@ export interface GameCopy {
     nextStage: string;
     retry: string;
     backLobby: string;
+    guideReturnLobbyHint: string;
+    guideReturnLobbyBtn: string;
     skipGuide: string;
     tutorialTapHere: string;
     tutorialStepTag: string;
@@ -335,8 +335,6 @@ export const en: GameCopy = {
     overclock: '1.5x OVERCLOCK SURGE',
     garrisonPlayer: 'CORE GARRISON DEPLOYED · EMERGENCY GOLD!',
     garrisonEnemy: 'ENEMY CORE RALLIES GARRISON!',
-    eliteDeploy: '★ EPIC ACE DEPLOYED!',
-    legendaryDeploy: '★ LEGENDARY TITAN DEPLOYED!',
     breachStreak: 'SIEGE BREACH · +12g RAID BOUNTY!',
     nextPullReady: 'Crystals ready for an Armory Requisition!',
     nextPullAwayPrefix: 'Only',
@@ -358,6 +356,8 @@ export const en: GameCopy = {
     nextStage: 'Next Stage',
     retry: 'Try Again',
     backLobby: 'Citadel',
+    guideReturnLobbyHint: 'Return to Citadel now to upgrade your Core & continue Commander Guide!',
+    guideReturnLobbyBtn: 'RETURN TO CITADEL',
     skipGuide: 'Skip',
     tutorialTapHere: 'TAP HERE',
     tutorialStepTag: 'GUIDE',

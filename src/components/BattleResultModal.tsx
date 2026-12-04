@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ShieldAlert, Trophy } from 'lucide-react';
+import { ArrowDown, ShieldAlert, Trophy } from 'lucide-react';
 import { FEATURES } from '../config/features';
 import { resolveBattleCgTier } from '../core/battleCg';
 import { CG_IMAGES } from '../data/cgGallery';
@@ -27,6 +27,7 @@ interface BattleResultModalProps {
   copy: GameCopy;
   currentCrystals?: number;
   doubled: boolean;
+  lockToLobbyGuide?: boolean;
   onDoubleCoins: () => void;
   onExit: (action: 'lobby' | 'next' | 'retry') => void;
 }
@@ -38,6 +39,7 @@ export function BattleResultModal({
   copy,
   currentCrystals,
   doubled,
+  lockToLobbyGuide = false,
   onDoubleCoins,
   onExit,
 }: BattleResultModalProps) {
@@ -190,7 +192,7 @@ export function BattleResultModal({
         </div>
 
         {/* Optional Voluntary 2x Coins Ad Button */}
-        {FEATURES.ENABLE_ADS && !doubled && result.coinsEarned > 0 && (
+        {FEATURES.ENABLE_ADS && !lockToLobbyGuide && !doubled && result.coinsEarned > 0 && (
           <button
             type="button"
             onClick={() => {
@@ -203,8 +205,29 @@ export function BattleResultModal({
           </button>
         )}
 
-        {/* Action Controls: Next Stage / Replay / Return to Lobby */}
-        {hasNextStage ? (
+        {/* Action Controls: Forced Lobby Guide Handoff after Stage 1 OR Normal Post-Battle Choices */}
+        {lockToLobbyGuide ? (
+          <div className="space-y-2.5 pt-1">
+            <div className="bg-[#1B252B]/95 border border-[#FACC15]/80 iron-chamfer-sm px-3 py-2 text-[12px] font-extrabold text-[#FFF9DB] leading-snug">
+              {copy.battle.guideReturnLobbyHint}
+            </div>
+            <div className="relative pt-6">
+              <div className="pointer-events-none absolute -top-0.5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center animate-bounce">
+                <span className="px-2.5 py-0.5 bg-[#FACC15] border-2 border-[#090D0F] text-[#140E04] font-display font-black text-[10.5px] tracking-wider uppercase whitespace-nowrap shadow-[0_3px_10px_rgba(250,204,21,0.7)]">
+                  {copy.battle.tutorialTapHere}
+                </span>
+                <ArrowDown className="w-4 h-4 text-[#FEF08A] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] -mt-0.5" />
+              </div>
+              <button
+                type="button"
+                onClick={() => triggerExit('lobby')}
+                className="comic-btn-hazard w-full py-3.5 font-display font-black text-base tracking-wider cursor-pointer ring-2 ring-[#FEF08A] shadow-[0_0_24px_rgba(250,204,21,0.65)]"
+              >
+                {copy.battle.guideReturnLobbyBtn}
+              </button>
+            </div>
+          </div>
+        ) : hasNextStage ? (
           <div className="space-y-2 pt-0.5">
             <button
               type="button"

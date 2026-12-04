@@ -71,7 +71,8 @@ export function drawHexTileBase(
   tile: HexTile,
   cam: CameraTransform,
   withBounce = false,
-  _topology: MapTopology = 'rustwater'
+  _topology: MapTopology = 'rustwater',
+  showIntentHint = false
 ): void {
   const { sx, sy } = worldToScreen(tile.x, tile.y, cam);
   const rx = cam.scale * 0.985;
@@ -161,7 +162,7 @@ export function drawHexTileBase(
     ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
   }
 
-  // Subtle diagonal blueprint hatch on unsealed tiles so players instantly tell unbuilt vs built territory
+  // Subtle diagonal blueprint hatch on unsealed tiles so players instantly tell unbuilt vs built/cleared territory
   if (!tile.revealed) {
     ctx.strokeStyle = isPlayer ? 'rgba(187, 247, 208, 0.09)' : 'rgba(254, 202, 202, 0.08)';
     ctx.lineWidth = 1.2;
@@ -173,39 +174,33 @@ export function drawHexTileBase(
     ctx.stroke();
   }
 
-  // Raised inner steel bevel rim — intent-coded on unrevealed sites so Mine / Turret / Barracks lanes read at a glance
+  // Raised inner steel bevel rim — intent-coded ONLY on adjacent frontier tiles so unscouted tiles stay strategic unknowns
   traceHexPath(ctx, 0, 0, rx * 0.88, ry * 0.88);
   if (tile.revealed) {
     ctx.strokeStyle = isPlayer ? 'rgba(196, 248, 178, 0.48)' : 'rgba(255, 192, 120, 0.48)';
     ctx.lineWidth = 1.8;
+  } else if (!showIntentHint) {
+    ctx.strokeStyle = isPlayer ? 'rgba(134, 239, 172, 0.28)' : 'rgba(252, 165, 165, 0.24)';
+    ctx.lineWidth = 1.3;
   } else if (tile.intent === 'mine') {
-    // Scarce gold veins gleam with burnished amber rim across the map so players can plot routes to them
     ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
     ctx.fill();
-    ctx.strokeStyle = isPlayer ? 'rgba(250, 204, 21, 0.82)' : 'rgba(251, 191, 36, 0.56)';
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.86)';
     ctx.lineWidth = 2.0;
   } else if (tile.intent === 'tower') {
-    // Chokepoint sentry bunkers carry crisp steel-cyan fortification bevel
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.1)';
     ctx.fill();
-    ctx.strokeStyle = isPlayer ? 'rgba(56, 189, 248, 0.68)' : 'rgba(125, 211, 252, 0.36)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
     ctx.lineWidth = 1.7;
   } else if (tile.intent === 'barracks' && tile.cost >= 100) {
-    // Elite 100g / 250g assault barracks highlight with bold tactical trim
     ctx.strokeStyle =
-      tile.cost >= 250
-        ? isPlayer
-          ? 'rgba(253, 224, 71, 0.72)'
-          : 'rgba(251, 146, 60, 0.48)'
-        : isPlayer
-          ? 'rgba(110, 231, 183, 0.54)'
-          : 'rgba(252, 165, 165, 0.34)';
+      tile.cost >= 250 ? 'rgba(253, 224, 71, 0.78)' : 'rgba(110, 231, 183, 0.58)';
     ctx.lineWidth = tile.cost >= 250 ? 1.8 : 1.5;
   } else if (tile.intent === 'mystery') {
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.36)';
     ctx.lineWidth = 1.2;
   } else {
-    ctx.strokeStyle = isPlayer ? 'rgba(134, 239, 172, 0.34)' : 'rgba(252, 165, 165, 0.26)';
+    ctx.strokeStyle = 'rgba(134, 239, 172, 0.38)';
     ctx.lineWidth = 1.3;
   }
   ctx.stroke();

@@ -185,10 +185,10 @@ test('Economy & 4-Rarity-Slot Squad: drop rates (65/28/7 · 10/55/30/5 · 45/55)
     rng: () => 0.1,
   });
   assert.notEqual(res.outcome, 'empty');
-  assert.equal(getMineYield(50, false), 14);
-  assert.equal(getMineYield(50, true), 21);
-  assert.equal(getMineYield(100, false), 24);
-  assert.equal(getMineYield(250, false), 42);
+  assert.equal(getMineYield(50, false), 11);
+  assert.equal(getMineYield(50, true), 17);
+  assert.equal(getMineYield(100, false), 19);
+  assert.equal(getMineYield(250, false), 34);
 
   // 4-Rarity-Slot Squad rules: default save has 1 Common unit; swapping same rarity replaces it;
   // unlocking a new rarity auto-equips it into that rarity's slot.
@@ -588,9 +588,9 @@ test('Phase 1 #8: Barracks at unit cap reclaims lower-rarity rear unit instead o
   });
 
   engine.units.length = 0;
-  // Fill all 26 player unit slots with common units
+  // Fill all 16 player unit slots with common units
   const playerKeep = engine.tiles.get(engine.playerKeepKey)!;
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 16; i++) {
     engine.units.push({
       id: `common_${i}`,
       unitId: 'trench_warden',
@@ -623,21 +623,21 @@ test('Phase 1 #8: Barracks at unit cap reclaims lower-rarity rear unit instead o
     maxHp: 300,
     tier: 250,
     unitId: 'siege_dreadnought',
-    timer: 10.95,
-    interval: 11.0,
+    timer: 15.95,
+    interval: 16.0,
     hitFlash: 0,
   };
 
   engine.step(0.1);
 
   const spawnedLeg = engine.units.filter((u) => !u.dead && u.unitId === 'siege_dreadnought');
-  assert.equal(spawnedLeg.length, 1, 'Legendary barracks must spawn even at 26-unit cap');
+  assert.equal(spawnedLeg.length, 1, 'Legendary barracks must spawn even at 16-unit cap');
   assert.ok(
     tile.building !== null && tile.building.timer < tile.building.interval,
     'Barracks timer must reset after spawning instead of staying stuck at full circle'
   );
   const alivePlayer = engine.units.filter((u) => !u.dead && u.owner === 'player');
-  assert.ok(alivePlayer.length <= 26, 'Player unit count stays within 26 cap after reclamation');
+  assert.ok(alivePlayer.length <= 16, 'Player unit count stays within 16 cap after reclamation');
 });
 
 test('Phase 1 #12: Smart targeting intercepts left-lane Keep invaders and Healers escort allies', () => {
@@ -928,10 +928,10 @@ test('Phase 2 #9/#11/#3: Melee > Ranged stats, dramatic White<Blue<Purple<Gold l
 
   const garrisonUnits = engine.units.filter((u) => !u.dead && u.owner === 'player');
   assert.ok(garrisonUnits.length > 0, 'Dropping below 50% Keep HP must deploy Keep Garrison defenders');
-  assert.ok(engine.playerGold >= goldBefore + 45, 'Keep Garrison must grant emergency defense gold');
+  assert.ok(engine.playerGold >= goldBefore + 30, 'Keep Garrison must grant emergency defense gold');
 });
 
-test('Phase 3 #16: Epic/Legendary spawn shockwave & banner + enemy building demolition +12g raid bounty streak', () => {
+test('Phase 3 #16: Unlock-only Epic/Legendary Cut-In (no spawn spam), permanent blank 25g mystery, & raid bounty streak', () => {
   const save = createDefaultSave();
   save.units.siege_dreadnought.unlocked = true;
   save.activeDeck = ['trench_warden', 'siege_dreadnought'];
@@ -941,38 +941,60 @@ test('Phase 3 #16: Epic/Legendary spawn shockwave & banner + enemy building demo
     stage: getStageDef(3),
     save,
     enableTutorial: false,
+    rng: () => 0.01, // Always rolls empty on mystery and highest rarity on barracks
     events: {
       onSfx: (k) => sfxLog.push(k),
     },
   });
   engine.units.length = 0;
+  engine.playerGold = 1000;
 
-  // 1. Trigger a Legendary Barracks spawn -> shockwave ring + legendary_deploy banner + epic_reveal stinger
-  const playerTile = [...engine.tiles.values()].find(
-    (t) => t.owner === 'player' && !t.building && t.key !== engine.playerKeepKey
+  // 1. Flipping a Legendary Barracks fires eliteReveal cut-in + legendary SFX + shockwave ring ONCE on unlock
+  const frontierBarracks = [...engine.tiles.values()].find(
+    (t) =>
+      !t.revealed &&
+      t.owner === 'player' &&
+      t.intent === 'barracks' &&
+      engine.isPlayerTileFrontier(t.key)
   )!;
-  playerTile.revealed = true;
-  playerTile.building = {
-    id: 'b_leg_test',
-    kind: 'barracks',
-    owner: 'player',
-    hp: 300,
-    maxHp: 300,
-    timer: 99,
-    interval: 6,
-    tier: 250,
-    unitId: 'siege_dreadnought',
-    hitFlash: 0,
-  };
-  engine.step(0.05);
-
-  const snapAfterSpawn = engine.getSnapshot();
-  assert.equal(snapAfterSpawn.lastBanner, 'legendary_deploy', 'Spawning a Legendary unit must show legendary_deploy banner');
-  assert.ok(sfxLog.includes('epic_reveal'), 'Spawning a Legendary unit must fire epic_reveal audio stinger');
+  frontierBarracks.cost = 250;
+  assert.equal(engine.flipTileByPlayer(frontierBarracks.key), true);
+  const snapAfterUnlock = engine.getSnapshot();
+  assert.equal(snapAfterUnlock.eliteReveal?.rarity, 'legendary', 'Unlocking a Gold barracks must emit legendary eliteReveal');
+  assert.equal(snapAfterUnlock.eliteReveal?.unitId, 'siege_dreadnought');
+  assert.ok(sfxLog.includes('legendary'), 'Unlocking a Legendary barracks must fire legendary audio stinger');
   assert.ok(
     engine.particles.some((p) => p.kind === 'ring'),
-    'Spawning a Legendary unit must emit an expanding shockwave ring particle'
+    'Unlocking a Legendary barracks must emit an expanding shockwave ring particle'
   );
+
+  // Subsequent unit spawns from that barracks do NOT spam top banner or increment eliteReveal seq
+  const seqAfterUnlock = snapAfterUnlock.eliteReveal!.seq;
+  frontierBarracks.building!.timer = 99;
+  engine.step(0.05);
+  const snapAfterSpawn = engine.getSnapshot();
+  assert.equal(snapAfterSpawn.eliteReveal?.seq, seqAfterUnlock, 'Spawning units must NOT re-trigger unlock Cut-In');
+  assert.equal(snapAfterSpawn.lastBanner, null, 'Spawning units must NOT spam elite/legendary deploy text banners');
+
+  // 2. Flipping a 25g mystery tile that rolls empty stays permanently revealed & blank (never resets to 50g barracks)
+  const frontierMystery = [...engine.tiles.values()].find(
+    (t) =>
+      !t.revealed &&
+      t.owner === 'player' &&
+      t.intent === 'mystery' &&
+      engine.isPlayerTileFrontier(t.key)
+  );
+  const blankTarget =
+    frontierMystery ??
+    [...engine.tiles.values()].find(
+      (t) => !t.revealed && t.owner === 'player' && engine.isPlayerTileFrontier(t.key)
+    )!;
+  blankTarget.intent = 'mystery';
+  blankTarget.cost = 25;
+  assert.equal(engine.flipTileByPlayer(blankTarget.key), true);
+  assert.equal(blankTarget.building, null, 'Empty 25g mystery flip has no building');
+  assert.equal(blankTarget.revealed, true, 'Empty 25g mystery flip must stay permanently revealed & blank');
+  assert.equal(engine.canPlayerFlip(blankTarget.key), false, 'Cleared blank 25g tile must NOT be flippable again');
 
   // 2. Destroy 2 enemy non-Keep buildings -> +15g raid bounty each + breach_streak banner on 2nd demolition
   engine.units.length = 0;

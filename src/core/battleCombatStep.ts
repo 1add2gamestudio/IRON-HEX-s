@@ -18,7 +18,7 @@ import {
 import { getMineYield } from './economy';
 import { findNearestTileKey, findNextHexOnPath } from './hexMath';
 
-const MAX_UNITS_PER_OWNER = 26;
+const MAX_UNITS_PER_OWNER = 16;
 const MAX_PROJECTILES = 72;
 
 const RARITY_SPAWN_PRIORITY: Record<'common' | 'rare' | 'epic' | 'legendary', number> = {
@@ -51,7 +51,6 @@ export interface BattleSimContext {
   onHaptic: (strength: HapticStrength) => void;
   onKeepDamaged: (owner: 'player' | 'enemy', dmg: number) => void;
   onBuildingDestroyed: (wasKeep: boolean, owner: 'player' | 'enemy') => void;
-  onEliteSpawn?: (rarity: 'epic' | 'legendary', unitId: UnitId) => void;
   onTilePainted?: () => void;
 }
 
@@ -260,17 +259,8 @@ export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: bo
             const isLeg = rarity === 'legendary';
             ctx.burst(tile.x, tile.y, isLeg ? '#FACC15' : '#C084FC', 1, 'ring');
             ctx.burst(tile.x, tile.y, isLeg ? '#FEF08A' : '#E9D5FF', isLeg ? 6 : 4, 'spark');
-            ctx.addFloat(
-              tile.x,
-              tile.y - 0.52,
-              isLeg ? '★ LEGENDARY!' : '★ EPIC!',
-              isLeg ? '#FDE047' : '#D8B4FE',
-              isLeg ? 1.2 : 1.05
-            );
-            ctx.onEliteSpawn?.(rarity, b.unitId);
-          } else {
-            ctx.onSfx('spawn');
           }
+          ctx.onSfx('spawn');
         } else {
           enemyUnitCount += spawned.length;
         }

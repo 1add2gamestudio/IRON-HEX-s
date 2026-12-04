@@ -123,7 +123,7 @@ function makeBuilding(
     };
   }
   const baseHp = BUILDING_STATS.barracksHp[tier] ?? 280;
-  const interval = BUILDING_STATS.barracksInterval[tier] ?? 9.5;
+  const interval = BUILDING_STATS.barracksInterval[tier] ?? 13.5;
   return {
     id: nextId(),
     kind: 'barracks',
@@ -132,7 +132,7 @@ function makeBuilding(
     maxHp: Math.round(baseHp * hpMult),
     tier,
     unitId,
-    timer: interval * 0.72, // Spawns opening wave promptly after flip
+    timer: interval * 0.75, // Spawns opening wave promptly (~3.4-4.0s) after flip
     interval,
     hitFlash: 0,
   };
@@ -207,7 +207,7 @@ export function resolveTileFlip(tile: HexTile, ctx: EconomyContext): FlipResolut
 
 export function getMineYield(tier: TileCost | 0, isOverclock: boolean): number {
   let base = BUILDING_STATS.mineYieldBase;
-  if (tier >= 250) base = 42;
-  else if (tier >= 100) base = 24;
+  if (tier >= 250) base = 34;
+  else if (tier >= 100) base = 19;
   return isOverclock ? Math.round(base * 1.5) : base;
 }

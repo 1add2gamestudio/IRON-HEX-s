@@ -486,16 +486,18 @@ export class BattleCanvasController {
     drawStaticIslandCoastline(bctx, this.sortedTiles, bakeCam, topo);
     for (let i = 0; i < this.sortedTiles.length; i++) {
       const tile = this.sortedTiles[i];
-      drawHexTileBase(bctx, tile, bakeCam, false, topo);
-      if (!tile.revealed) {
-        const isFrontierPlayer =
-          tile.owner === 'player' && this.engine.isPlayerTileFrontier(tile.key);
+      const isFrontierPlayer =
+        !tile.revealed &&
+        tile.owner === 'player' &&
+        this.engine.isPlayerTileFrontier(tile.key);
+      drawHexTileBase(bctx, tile, bakeCam, false, topo, isFrontierPlayer);
+      if (isFrontierPlayer) {
         drawBakedUnrevealedEmblem(
           bctx,
           tile,
           bakeCam,
           this.flippableSet.has(tile.key),
-          isFrontierPlayer
+          true
         );
       }
     }

@@ -207,11 +207,11 @@ export const UNIT_UPGRADE_COINS = [0, 120, 220, 360, 1000, 1700, 2700, 5800, 960
 export const KEEP_UPGRADE_COINS = [0, 150, 280, 450, 1200, 2000, 3200, 6800, 11000, 17000];
 
 export const KEEP_BASE_HP = 1900;
-export const KEEP_BASE_INCOME = 2.6;
+export const KEEP_BASE_INCOME = 1.7;
 export const BUILDING_STATS = {
   mineHp: 320,
-  mineYieldBase: 14,
-  mineInterval: 5.5,
+  mineYieldBase: 11,
+  mineInterval: 6.8,
   towerHp: 680,
   towerAtk: 42,
   towerRange: 6.2,
@@ -221,7 +221,7 @@ export const BUILDING_STATS = {
   keepRange: 3.4,
   keepCooldown: 0.85,
   barracksHp: { 50: 340, 100: 460, 250: 640 } as Record<number, number>,
-  barracksInterval: { 50: 9.5, 100: 10.2, 250: 11.0 } as Record<number, number>,
+  barracksInterval: { 50: 13.5, 100: 14.5, 250: 16.0 } as Record<number, number>,
   barracksStatMult: { 50: 1.0, 100: 1.15, 250: 1.35 } as Record<number, number>,
 };
 
@@ -266,6 +266,6 @@ export function getKeepStats(level: number): { maxHp: number; passiveIncome: num
   const lv = Math.max(1, Math.min(MAX_KEEP_LEVEL, level));
   return {
     maxHp: Math.round(KEEP_BASE_HP * (1 + (lv - 1) * 0.085)),
-    passiveIncome: Number((KEEP_BASE_INCOME + (lv - 1) * 0.2).toFixed(2)),
+    passiveIncome: Number((KEEP_BASE_INCOME + (lv - 1) * 0.14).toFixed(2)),
   };
 }
