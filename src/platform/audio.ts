@@ -37,6 +37,7 @@ const MAX_ACTIVE_SFX_VOICES = 14;
 const LOOKAHEAD_MS = 45;
 const SCHEDULE_AHEAD_SEC = 0.14;
 const STALL_REBUILD_TICKS = 18; // ~810ms of frozen currentTime -> rebuild stalled iOS AudioContext
+const REBUILD_COOLDOWN_MS = 3000;
 
 class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -68,6 +69,8 @@ class AudioEngine {
   private needsRecovery = false;
   private lastClockTime = 0;
   private stalledTicks = 0;
+  private lastRebuildAt = 0;
+  private autoRebuildAttempted = false;
 
   private clearRetryTimers(): void {
     if (typeof window === 'undefined') return;
@@ -163,6 +166,7 @@ class AudioEngine {
   private scheduleForegroundRecovery(): void {
     if (!this.hasUnlockedOnce || this.muted) return;
     this.needsRecovery = true;
+    this.autoRebuildAttempted = false;
     this.clearRetryTimers();
 
     // Immediate attempt + delayed retries to outlast iOS AVAudioSession handoff lag
@@ -226,8 +230,17 @@ class AudioEngine {
     }
   }
 
-  private rebuildAndResume(): void {
+  private rebuildAndResume(fromGesture = false): void {
     if (typeof document !== 'undefined' && document.hidden) return;
+    const nowMs = performance.now();
+    if (!fromGesture) {
+      if (this.autoRebuildAttempted || nowMs - this.lastRebuildAt < REBUILD_COOLDOWN_MS) {
+        this.needsRecovery = true;
+        return;
+      }
+      this.autoRebuildAttempted = true;
+    }
+    this.lastRebuildAt = nowMs;
     this.teardownContext();
     const fresh = this.ensureContext();
     if (!fresh) return;
@@ -402,6 +415,7 @@ class AudioEngine {
 
   public unlock(): void {
     this.hasUnlockedOnce = true;
+    this.autoRebuildAttempted = false;
     this.bindLifecycleHandlers();
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -423,14 +437,16 @@ class AudioEngine {
           })
           .catch(() => {
             if (this.needsRecovery) {
-              this.rebuildAndResume();
+              this.rebuildAndResume(true);
             }
           });
       } catch {
         if (this.needsRecovery) {
-          this.rebuildAndResume();
+          this.rebuildAndResume(true);
         }
       }
+    } else if (this.stalledTicks >= STALL_REBUILD_TICKS) {
+      this.rebuildAndResume(true);
     } else if (this.needsRecovery) {
       this.playSilentHardwareWake(ctx);
       this.nextStepTime = ctx.currentTime + 0.05;
@@ -498,12 +514,13 @@ class AudioEngine {
     if (now <= this.lastClockTime + 0.0005) {
       this.stalledTicks++;
       if (this.stalledTicks >= STALL_REBUILD_TICKS) {
-        this.rebuildAndResume();
+        this.rebuildAndResume(false);
       }
       return;
     }
     this.lastClockTime = now;
     this.stalledTicks = 0;
+    this.autoRebuildAttempted = false;
 
     // Restore BGM after a victory/defeat/legendary stinger duck completes
     if (this.stingerDuckUntil > 0 && now >= this.stingerDuckUntil) {

@@ -18,6 +18,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ShopView } from './components/ShopView';
 import { SquadCodexView } from './components/SquadCodexView';
 import { StageMapModal } from './components/StageMapModal';
+import { FEATURES } from './config/features';
 import { canCheckInToday, getRedDotCounts } from './core/metaRules';
 import { getStageDef } from './data/stages';
 import { useGameActions } from './hooks/useGameActions';
@@ -26,7 +27,7 @@ import { audioEngine } from './platform/audio';
 import { hapticsEngine } from './platform/haptics';
 import { spriteAtlas, type UiSkinUrls } from './render/spriteAtlas';
 import { monetizationService } from './services/monetization';
-import { loadSave, persistSave, resetSave } from './services/storage';
+import { loadSave, persistSave } from './services/storage';
 import type { Locale, SaveData } from './types/game';
 
 type MainTab = 'battle' | 'squad' | 'armory' | 'shop';
@@ -55,6 +56,7 @@ export default function App() {
   const [pendingAd, setPendingAd] = useState<(() => void) | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
 
   const [uiSkins, setUiSkins] = useState<UiSkinUrls>(() => spriteAtlas.getUiSkins());
 
@@ -136,6 +138,7 @@ export default function App() {
   };
 
   const runSimulatedAd = (onGrant: () => void) => {
+    if (!FEATURES.ENABLE_ADS) return;
     setPendingAd(() => () => {
       setPendingAd(null);
       onGrant();
@@ -186,7 +189,10 @@ export default function App() {
 
   return (
     <div className="w-full h-[100dvh] bg-[#06090C] flex items-center justify-center overflow-hidden">
-      <div className="relative w-full h-full max-w-[430px] sm:h-[min(100dvh,860px)] sm:rounded-[24px] sm:border-[3px] sm:border-[#3A474E] sm:shadow-[0_24px_80px_rgba(0,0,0,0.88)] bg-[#0C1216] overflow-hidden flex flex-col">
+      <div
+        ref={shellRef}
+        className="relative w-full h-full max-w-[430px] sm:h-[min(100dvh,860px)] sm:rounded-[24px] sm:border-[3px] sm:border-[#3A474E] sm:shadow-[0_24px_80px_rgba(0,0,0,0.88)] bg-[#0C1216] overflow-hidden flex flex-col"
+      >
         {activeBattle ? (
           <BattleScreen
             key={activeBattle.id}
@@ -297,16 +303,6 @@ export default function App() {
                   onClaimLevelFund={actions.claimLevelFund}
                 />
               )}
-              {/* Compact New Player Meta Guide aligned beside Lobby Art Styles badge */}
-              {showMetaGuide && guideStep && (
-                <MetaGuideBanner
-                  step={guideStep}
-                  activeTab={tab}
-                  copy={copy}
-                  onAction={handleMetaGuideAction}
-                  onSkip={() => actions.updateSave((s) => ({ ...s, metaGuideSkipped: true }))}
-                />
-              )}
             </main>
 
             {/* Real Hand-Painted 3D Cast-Iron & Molten-Brass 4-Tab Command Dock */}
@@ -326,6 +322,7 @@ export default function App() {
                   <button
                     key={item.id}
                     type="button"
+                    data-guide-target={`nav-${item.id}`}
                     onClick={() => {
                       audioEngine.play('click');
                       hapticsEngine.trigger('selection');
@@ -365,6 +362,18 @@ export default function App() {
                 );
               })}
             </nav>
+
+            {/* Forced-Focus Lobby & Meta Onboarding Spotlight Overlay (z-40 locks Header + Main + Nav outside target) */}
+            {showMetaGuide && guideStep && (
+              <MetaGuideBanner
+                step={guideStep}
+                activeTab={tab}
+                copy={copy}
+                containerRef={shellRef}
+                onAction={handleMetaGuideAction}
+                onSkip={() => actions.updateSave((s) => ({ ...s, metaGuideSkipped: true }))}
+              />
+            )}
           </>
         )}
 
@@ -427,18 +436,6 @@ export default function App() {
               startBattleSession(1, 0, true);
             }}
             onBuyRemoveAds={() => actions.simulatePurchase('prod_no_ads')}
-            onResetProgress={() => {
-              const fresh = resetSave(save);
-              setSave(fresh);
-              setTab('battle');
-              setActiveBattle(null);
-              setBonusStartGold(0);
-              setShowStageMap(false);
-              setShowPreMatch(false);
-              setRetentionTab(null);
-              setRewardPopup(null);
-              flashToast(copy.settings.resetProgressDone);
-            }}
             onClose={() => setShowSettings(false)}
           />
         )}

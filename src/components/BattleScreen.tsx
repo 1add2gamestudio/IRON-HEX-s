@@ -149,6 +149,18 @@ export function BattleScreen({
   const isTutorialLocked = Boolean(
     snap?.tutorial.active && snap.tutorial.targetTileKey && snap.outcome === 'ongoing'
   );
+  const canAutoPauseRef = useRef(false);
+  canAutoPauseRef.current = snap?.outcome === 'ongoing' && !isTutorialLocked;
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden && canAutoPauseRef.current) {
+        setPaused(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#0D2129]">

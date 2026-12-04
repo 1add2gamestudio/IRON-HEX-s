@@ -14,12 +14,3 @@ export const CG_IMAGES: Record<BattleCgTier, string> = {
   defeat_2: cgDefeat2Url,
   defeat_3: cgDefeat3Url,
 };
-
-export const ALL_CG_TIERS: BattleCgTier[] = [
-  'victory_3',
-  'victory_2',
-  'victory_1',
-  'defeat_1',
-  'defeat_2',
-  'defeat_3',
-];

@@ -33,10 +33,6 @@ export function worldDistance(ax: number, ay: number, bx: number, by: number): n
   return Math.hypot(ax - bx, ay - by);
 }
 
-export function getNeighborKeys(q: number, r: number): string[] {
-  return HEX_DIRS.map(([dq, dr]) => hexKey(q + dq, r + dr));
-}
-
 export function isAdjacentToOwner(
   tile: HexTile,
   tiles: Map<string, HexTile>,
@@ -85,17 +81,6 @@ export function getConnectedOwnerKeys(
     }
   }
   return visited;
-}
-
-export function isConnectedToKeep(
-  tileKey: string,
-  keepKey: string,
-  tiles: Map<string, HexTile>,
-  owner: 'player' | 'enemy'
-): boolean {
-  const tile = tiles.get(tileKey);
-  if (!tile || tile.owner !== owner) return false;
-  return getConnectedOwnerKeys(keepKey, tiles, owner).has(tileKey);
 }
 
 /**

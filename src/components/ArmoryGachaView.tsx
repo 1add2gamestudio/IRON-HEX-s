@@ -154,6 +154,7 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
       <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
+          data-guide-target="armory-single-pull"
           onClick={() => triggerPull(1)}
           className="comic-btn-steel py-3.5 px-3 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer"
         >

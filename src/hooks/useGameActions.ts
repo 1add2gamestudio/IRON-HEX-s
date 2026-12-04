@@ -91,6 +91,8 @@ export function useGameActions({
       const offer = getDailyBlackMarketOffers().find((o) => o.id === offerId);
       if (!offer) return;
       const today = todayStamp();
+      if (save.crystals < offer.costCrystals) return;
+      if (save.dailyShopSeedDate === today && save.dailyShopPurchasedIds.includes(offer.id)) return;
       updateSave((s) => {
         if (s.crystals < offer.costCrystals) return s;
         if (s.dailyShopSeedDate === today && s.dailyShopPurchasedIds.includes(offer.id)) return s;
@@ -101,16 +103,18 @@ export function useGameActions({
           s.dailyShopSeedDate === today ? [...s.dailyShopPurchasedIds, offer.id] : [offer.id];
         return granted;
       });
+      emitReward(copy.shop.dailyBlackMarket, 0, 0, [offer.unitId]);
     },
 
     exchangeCoins: (offerId: string) => {
       const offer = COIN_EXCHANGE_OFFERS.find((o) => o.id === offerId);
-      if (!offer) return;
+      if (!offer || save.crystals < offer.crystals) return;
       updateSave((s) =>
         s.crystals < offer.crystals
           ? s
           : { ...s, crystals: s.crystals - offer.crystals, coins: s.coins + offer.coins }
       );
+      emitReward(copy.shop.coinExchange, offer.coins, 0);
     },
 
     pullArmory: (count: 1 | 10) => {

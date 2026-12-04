@@ -160,15 +160,6 @@ export function slicePortraitQuadCanvas(
   return canvas;
 }
 
-export function slicePortraitQuad(
-  img: HTMLImageElement,
-  col: 0 | 1,
-  row: 0 | 1,
-  outSize = 180
-): string {
-  return slicePortraitQuadCanvas(img, col, row, outSize).toDataURL('image/jpeg', 0.92);
-}
-
 export function tintEnemySprite(source: HTMLCanvasElement): HTMLCanvasElement {
   const out = document.createElement('canvas');
   out.width = source.width;

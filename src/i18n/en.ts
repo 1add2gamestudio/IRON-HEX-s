@@ -234,9 +234,6 @@ export interface GameCopy {
     replayTutorial: string;
     removeAds: string;
     removeAdsOwned: string;
-    resetProgress: string;
-    resetProgressConfirm: string;
-    resetProgressDone: string;
     close: string;
   };
   monetization: {
@@ -604,9 +601,6 @@ export const en: GameCopy = {
     replayTutorial: 'Replay Stage 1 Guide',
     removeAds: 'Remove All Ads ($4.99 Sim)',
     removeAdsOwned: 'Ad-Free Active',
-    resetProgress: 'Reset Save (Fresh Lv.1 Account)',
-    resetProgressConfirm: 'Tap Again to Confirm Reset',
-    resetProgressDone: 'Account reset to Lv.1!',
     close: 'Close',
   },
   monetization: {

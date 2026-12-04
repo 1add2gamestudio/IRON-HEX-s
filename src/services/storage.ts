@@ -146,23 +146,3 @@ export function persistSave(save: SaveData): void {
     // Ignore storage quota errors gracefully
   }
 }
-
-export function resetSave(current?: SaveData): SaveData {
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-      for (const oldKey of LEGACY_STORAGE_KEYS) {
-        window.localStorage.removeItem(oldKey);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }
-  const fresh = createDefaultSave();
-  if (current) {
-    fresh.locale = current.locale;
-    fresh.settings = { ...current.settings };
-  }
-  persistSave(fresh);
-  return fresh;
-}

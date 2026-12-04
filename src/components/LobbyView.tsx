@@ -44,6 +44,7 @@ export function LobbyView({
     label: string;
     hasDot: boolean;
   }> = [
+    { tab: 'tasks', label: copy.lobby.tasks, hasDot: dots.tasks > 0 },
     { tab: 'achievements', label: copy.lobby.achievements, hasDot: dots.achievements > 0 },
     { tab: 'milestones', label: copy.lobby.milestones, hasDot: dots.milestones > 0 },
   ];
@@ -54,7 +55,6 @@ export function LobbyView({
     hasDot: boolean;
   }> = [
     { tab: 'checkin', label: copy.lobby.checkIn, hasDot: dots.checkIn },
-    { tab: 'tasks', label: copy.lobby.tasks, hasDot: dots.tasks > 0 },
     { tab: 'chest', label: copy.lobby.chest, hasDot: dots.chest },
     { tab: 'wheel', label: copy.lobby.wheel, hasDot: dots.wheel },
   ];
@@ -96,12 +96,13 @@ export function LobbyView({
         </div>
       </div>
 
-      {/* Left-Edge Balanced Column (Achievements + Military Ranks) */}
+      {/* Left-Edge Balanced Column (3 badges: Newbie Tasks + Achievements + Military Ranks) */}
       <div className="absolute left-2 top-[110px] z-20 flex flex-col gap-1.5 max-h-[calc(100%-225px-var(--safe-bottom))] overflow-y-auto">
         {leftShortcuts.map((item) => (
           <button
             key={item.tab}
             type="button"
+            data-guide-target={item.tab === 'tasks' ? 'lobby-tasks' : undefined}
             onClick={() => {
               audioEngine.play('click');
               hapticsEngine.trigger('light');
@@ -126,7 +127,7 @@ export function LobbyView({
         ))}
       </div>
 
-      {/* Right-Edge Balanced Column (7-Day Sign + Newbie + Supply Chest + Wheel — 4 badges, fits cleanly on short phones) */}
+      {/* Right-Edge Balanced Column (3 badges: 7-Day Sign + Supply Chest + Wheel — symmetric 3x3 layout) */}
       <div className="absolute right-2 top-[110px] z-20 flex flex-col gap-1.5 max-h-[calc(100%-225px-var(--safe-bottom))] overflow-y-auto">
         {rightShortcuts.map((item) => (
           <button
@@ -179,6 +180,7 @@ export function LobbyView({
         {/* Heroic Real Hand-Painted Double-Beveled Cast-Iron & Molten-Brass DEPLOY Button */}
         <button
           type="button"
+          data-guide-target="lobby-deploy"
           onClick={() => {
             audioEngine.unlock();
             audioEngine.play('flip');

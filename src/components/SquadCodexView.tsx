@@ -65,6 +65,7 @@ export function SquadCodexView({
 
         <button
           type="button"
+          data-guide-target="squad-keep-upgrade"
           disabled={!keepCost || save.coins < keepCost}
           onClick={() => {
             audioEngine.play('coin');

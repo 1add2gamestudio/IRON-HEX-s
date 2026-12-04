@@ -269,7 +269,3 @@ export function getKeepStats(level: number): { maxHp: number; passiveIncome: num
     passiveIncome: Number((KEEP_BASE_INCOME + (lv - 1) * 0.2).toFixed(2)),
   };
 }
-
-export function getUnlockedSquadSlots(_highestClearedStage?: number): number {
-  return RARITY_SLOTS.length;
-}

@@ -210,7 +210,7 @@ export const zh: GameCopy = {
       },
       tasks: {
         title: '4/4 · 领取新手大礼包',
-        desc: '打开右侧「新手」面板，领取见面礼与首战任务奖励！',
+        desc: '打开左侧「新手」面板，领取见面礼与首战任务奖励！',
         cta: '领奖励',
       },
     },
@@ -332,9 +332,6 @@ export const zh: GameCopy = {
     replayTutorial: '重新观看首局新手引导',
     removeAds: '付费去除所有广告（$4.99 模拟）',
     removeAdsOwned: '已永久去除所有广告',
-    resetProgress: '重置存档（恢复 1 级新号）',
-    resetProgressConfirm: '再次点击确认重置为初始新号',
-    resetProgressDone: '已恢复至 1 级初始新号！',
     close: '关闭',
   },
   monetization: {
