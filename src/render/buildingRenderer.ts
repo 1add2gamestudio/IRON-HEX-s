@@ -495,7 +495,7 @@ function drawArmoredHpBar(
   const isKeep = kind === 'keep';
   const bw = isKeep ? s * 1.48 : s * 0.98;
   const bh = isKeep ? 7.5 : 5;
-  const by = isKeep ? -s * 1.48 : kind === 'barracks' ? -s * 1.46 : -s * 0.98;
+  const by = isKeep ? -s * 1.48 : kind === 'barracks' ? -s * 1.46 : kind === 'mine' ? -s * 1.38 : -s * 0.98;
 
   ctx.fillStyle = DIESEL_PALETTE.ink;
   ctx.fillRect(-bw / 2 - 2, by - 2, bw + 4, bh + 4);

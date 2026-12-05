@@ -53,6 +53,7 @@ export default function App() {
     save.totalMatches > 0 && canCheckInToday(save) ? 'checkin' : null
   );
   const [rewardPopup, setRewardPopup] = useState<RewardPopupData | null>(null);
+  const [armoryOverlayOpen, setArmoryOverlayOpen] = useState(false);
   const [pendingAd, setPendingAd] = useState<(() => void) | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -74,6 +75,7 @@ export default function App() {
     !showPreMatch &&
     !showStageMap &&
     !showSettings &&
+    !armoryOverlayOpen &&
     !rewardPopup &&
     !pendingAd;
 
@@ -205,8 +207,11 @@ export default function App() {
               actions.updateSave((s) => ({ ...s, tutorialCompleted: true, tutorialSkipped: true }))
             }
             onBattleFinished={actions.settleBattle}
-            onDoubleCoinsAd={(bonusCoins) =>
-              runSimulatedAd(() => actions.updateSave((s) => ({ ...s, coins: s.coins + bonusCoins })))
+            onDoubleCoinsAd={(bonusCoins, onComplete) =>
+              runSimulatedAd(() => {
+                actions.updateSave((s) => ({ ...s, coins: s.coins + bonusCoins }));
+                onComplete();
+              })
             }
             onExit={handleExitBattle}
           />
@@ -290,6 +295,7 @@ export default function App() {
                   copy={copy}
                   onPull={actions.pullArmory}
                   onGoShop={() => setTab('shop')}
+                  onOverlayChange={setArmoryOverlayOpen}
                 />
               )}
               {tab === 'shop' && (

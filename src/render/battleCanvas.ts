@@ -759,7 +759,7 @@ export class BattleCanvasController {
     }
     for (let i = 0; i < this.frontierMineTiles.length; i++) {
       const tile = this.frontierMineTiles[i];
-      if (!this.flippableSet.has(tile.key)) {
+      if (!this.flippableSet.has(tile.key) && (!tutKey || tutKey === tile.key)) {
         drawHexTileDynamic(ctx, tile, this.cam, time, false, tutKey === tile.key, true);
       }
     }

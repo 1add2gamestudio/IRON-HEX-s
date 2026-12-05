@@ -116,7 +116,7 @@ export function RewardPopupModal({ popup, copy, onClose }: RewardPopupModalProps
           <button
             type="button"
             onClick={handleClose}
-            className="comic-btn-hazard w-full py-3 rounded-xl font-display font-extrabold text-base tracking-wider cursor-pointer"
+            className="comic-btn-hazard w-full px-4 py-3 rounded-xl font-display font-extrabold text-base tracking-wider cursor-pointer"
           >
             {copy.rewardPopup.claimBtn}
           </button>

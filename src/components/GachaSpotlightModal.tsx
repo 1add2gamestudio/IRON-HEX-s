@@ -218,7 +218,7 @@ export function GachaSpotlightModal({ drops, copy, onFinish }: GachaSpotlightMod
         <button
           type="button"
           onClick={handleNext}
-          className={`w-full py-3.5 min-h-[48px] rounded-xl font-display font-black text-lg tracking-wider whitespace-nowrap cursor-pointer ${
+          className={`w-full px-4 py-3.5 min-h-[48px] rounded-xl font-display font-black text-lg tracking-wider whitespace-nowrap cursor-pointer ${
             isLegendary
               ? 'comic-btn-hazard'
               : 'bg-gradient-to-b from-[#A855F7] to-[#6B21A8] border-2 border-[#090D0F] text-white shadow-[0_4px_0_#090D0F] hover:brightness-110 active:translate-y-0.5'

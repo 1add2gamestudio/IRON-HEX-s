@@ -1,5 +1,5 @@
 import { Info, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FEATURES } from '../config/features';
 import { getNextEpicRate, getNextLegendaryRate } from '../core/gacha';
 import { GACHA_CONFIG } from '../data/shop';
@@ -19,22 +19,45 @@ interface ArmoryGachaViewProps {
   copy: GameCopy;
   onPull: (count: 1 | 10) => GachaPullResult[] | null;
   onGoShop: () => void;
+  onOverlayChange?: (open: boolean) => void;
 }
 
-export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaViewProps) {
+export function ArmoryGachaView({
+  save,
+  copy,
+  onPull,
+  onGoShop,
+  onOverlayChange,
+}: ArmoryGachaViewProps) {
   const [results, setResults] = useState<GachaPullResult[] | null>(null);
   const [spotlightQueue, setSpotlightQueue] = useState<GachaPullResult[] | null>(null);
   const [showOdds, setShowOdds] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const nextEpicRate = getNextEpicRate(save.gacha.epicPity);
-  const nextLegRate = getNextLegendaryRate(save.gacha.legendaryPity);
-  const isLegSoftPity = save.gacha.legendaryPity + 1 >= GACHA_CONFIG.softPityStartPull;
-  const isEpicSoftPity = save.gacha.epicPity + 1 >= GACHA_CONFIG.epicSoftPityStartPull;
+  const hasResultOverlay = Boolean(results || spotlightQueue);
+  const hasAnyOverlay = hasResultOverlay || showOdds;
+
+  useEffect(() => {
+    onOverlayChange?.(hasAnyOverlay);
+  }, [hasAnyOverlay, onOverlayChange]);
+
+  useEffect(() => {
+    return () => {
+      onOverlayChange?.(false);
+    };
+  }, [onOverlayChange]);
+
+  const isFirstTutorialPull =
+    save.gacha.totalPulls === 0 && save.gacha.legendaryPity + 1 < GACHA_CONFIG.hardPityPull;
+  const nextEpicRate = isFirstTutorialPull ? 0.15 : getNextEpicRate(save.gacha.epicPity);
+  const nextLegRate = isFirstTutorialPull ? 0 : getNextLegendaryRate(save.gacha.legendaryPity);
+  const isLegSoftPity = !isFirstTutorialPull && save.gacha.legendaryPity + 1 >= GACHA_CONFIG.softPityStartPull;
+  const isEpicSoftPity = !isFirstTutorialPull && save.gacha.epicPity + 1 >= GACHA_CONFIG.epicSoftPityStartPull;
   const epicLeft = Math.max(1, GACHA_CONFIG.epicPityMax - save.gacha.epicPity);
   const legLeft = Math.max(1, GACHA_CONFIG.hardPityPull - save.gacha.legendaryPity);
 
   const triggerPull = (count: 1 | 10) => {
+    if (hasResultOverlay) return;
     setNotice(null);
     const pulled = onPull(count);
     if (!pulled) {
@@ -154,9 +177,10 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
       <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
+          disabled={hasResultOverlay}
           data-guide-target="armory-single-pull"
           onClick={() => triggerPull(1)}
-          className="comic-btn-steel py-3.5 px-3 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer"
+          className="comic-btn-steel py-3.5 px-3 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
         >
           <span className="font-display text-lg font-extrabold text-white tracking-wide">
             {copy.armory.singlePull}
@@ -168,8 +192,9 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
 
         <button
           type="button"
+          disabled={hasResultOverlay}
           onClick={() => triggerPull(10)}
-          className="comic-btn-hazard py-3.5 px-3 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer"
+          className="comic-btn-hazard py-3.5 px-4 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
         >
           <span className="font-display text-lg font-extrabold tracking-wide">
             {copy.armory.tenPull}
@@ -303,7 +328,7 @@ export function ArmoryGachaView({ save, copy, onPull, onGoShop }: ArmoryGachaVie
                   audioEngine.play('click');
                   setResults(null);
                 }}
-                className="comic-btn-hazard w-full py-3 rounded-xl font-display font-extrabold text-lg cursor-pointer"
+                className="comic-btn-hazard w-full px-4 py-3 rounded-xl font-display font-extrabold text-lg cursor-pointer"
               >
                 {copy.armory.closeResult}
               </button>

@@ -22,7 +22,7 @@ interface BattleScreenProps {
   enableTutorial: boolean;
   onTutorialDone: () => void;
   onBattleFinished: (snap: BattleSnapshot) => BattleSettlement;
-  onDoubleCoinsAd: (bonusCoins: number) => void;
+  onDoubleCoinsAd: (bonusCoins: number, onComplete: () => void) => void;
   onExit: (action: 'lobby' | 'next' | 'retry') => void;
 }
 
@@ -99,6 +99,11 @@ export function BattleScreen({
         setSnap(nextSnap);
         if (nextSnap.outcome !== 'ongoing' && !settledRef.current) {
           settledRef.current = true;
+          if (cutInTimerRef.current !== null) {
+            window.clearTimeout(cutInTimerRef.current);
+            cutInTimerRef.current = null;
+          }
+          setActiveCutIn(null);
           controller.setPaused(true);
           setPaused(true);
           const settled = onBattleFinishedRef.current(nextSnap);
@@ -120,6 +125,8 @@ export function BattleScreen({
     return () => {
       if (nudgeTimerRef.current !== null) window.clearTimeout(nudgeTimerRef.current);
       if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
+      audioEngine.setPausedDuck(false);
+      audioEngine.setScene('lobby');
       controller.destroy();
     };
   }, [stage.id, bonusGold, enableTutorial]);
@@ -446,7 +453,7 @@ export function BattleScreen({
                   audioEngine.play('click');
                   setPaused(false);
                 }}
-                className="comic-btn-hazard w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+                className="comic-btn-hazard w-full px-4 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Play className="w-4 h-4" />
                 {copy.battle.resume}
@@ -493,8 +500,7 @@ export function BattleScreen({
           doubled={doubled}
           lockToLobbyGuide={stage.id === 1 && getActiveMetaGuideStep(save) !== null}
           onDoubleCoins={() => {
-            onDoubleCoinsAd(result.coinsEarned);
-            setDoubled(true);
+            onDoubleCoinsAd(result.coinsEarned, () => setDoubled(true));
           }}
           onExit={onExit}
         />

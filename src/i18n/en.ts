@@ -437,6 +437,7 @@ export const en: GameCopy = {
     oddsBtn: 'Drop Rates',
     oddsTitle: 'Official Requisition Rates',
     oddsLines: [
+      'First Pull Guarantee: Your very first drop always yields an unowned Rare (85%) or Epic (15%) unit — never Common or Legendary.',
       'No 10-pull discount: 1x = 120 Crystals, 10x = 1,200 Crystals (shared pity).',
       'Base Drop Rates: 58.0% Common (White), 37.0% Rare (Blue), 4.2% Epic (Purple), 0.8% Legendary (Gold).',
       '25-Pull Epic+ Pity: Soft pity ramps +10%/pull from Pull 18; guaranteed Epic+ at Pull 25.',
