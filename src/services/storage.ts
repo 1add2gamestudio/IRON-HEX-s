@@ -73,6 +73,7 @@ export function createDefaultSave(now = Date.now()): SaveData {
       muted: false,
       hapticsEnabled: true,
       audioTheme: 'foundry',
+      groundStyle: 'v4',
     },
   };
 }
@@ -122,6 +123,7 @@ export function loadSave(): SaveData {
       ...base.settings,
       ...(restParsed.settings ?? {}),
       audioTheme: 'foundry' as const,
+      groundStyle: 'v4' as const,
     };
     return {
       ...base,

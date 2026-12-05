@@ -89,7 +89,7 @@ export function ShopView({
                     hapticsEngine.trigger('medium');
                     onBuyBlackMarket(offer.id);
                   }}
-                  className={`w-full py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 tabular-nums cursor-pointer ${
+                  className={`w-full px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 tabular-nums cursor-pointer ${
                     bought
                       ? 'bg-emerald-950/60 text-emerald-300 cursor-default'
                       : canAfford
@@ -142,7 +142,7 @@ export function ShopView({
                         hapticsEngine.trigger('success');
                         onSimulateBuy(prod.id);
                       }}
-                      className={`px-3 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`px-4 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer ${
                         owned
                           ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 cursor-default'
                           : 'comic-btn-hazard'
@@ -160,7 +160,7 @@ export function ShopView({
                         audioEngine.play('coin');
                         onClaimMonthlyDaily();
                       }}
-                      className={`w-full py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                      className={`w-full px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                         canClaimMonthly ? 'comic-btn-hazard' : 'bg-slate-800 text-slate-400 cursor-default'
                       }`}
                     >
@@ -223,7 +223,7 @@ export function ShopView({
                       hapticsEngine.trigger('medium');
                       onSimulateBuy(prod.id);
                     }}
-                    className="comic-btn-hazard w-full py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
+                    className="comic-btn-hazard w-full px-3.5 py-1.5 rounded-lg text-[11px] font-extrabold whitespace-nowrap cursor-pointer"
                   >
                     {prod.priceUsd} · {copy.shop.simBadge}
                   </button>

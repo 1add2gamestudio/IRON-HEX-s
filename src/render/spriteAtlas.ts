@@ -1,3 +1,9 @@
+import cutinAegisAutomatonUrl from '../assets/images/cutin_v3_aegis_1796352994828.jpg';
+import cutinAshInquisitorUrl from '../assets/images/cutin_v6_inquisitor_1796381528651.jpg';
+import cutinFieldChirurgeonUrl from '../assets/images/cutin_v4_chirurgeon_1796372767559.jpg';
+import cutinIroncladMortarUrl from '../assets/images/cutin_v6_mortar_1796381525661.jpg';
+import cutinSiegeDreadnoughtUrl from '../assets/images/cutin_v6_dreadnought_1796381527633.jpg';
+import cutinVoltaicSniperUrl from '../assets/images/cutin_v4_sniper_1796372765063.jpg';
 import ironMetalTexUrl from '../assets/images/iron_metal_tex_1795766703157.jpg';
 import portraitHierophantGoldUrl from '../assets/images/portrait_hierophant_gold_1796031195912.jpg';
 import portraitMedicWhiteUrl from '../assets/images/portrait_medic_white_1796031192442.jpg';
@@ -29,6 +35,7 @@ import type { Rarity, UnitId } from '../types/game';
 import {
   chromaKeyAndCrop,
   chromaKeyRect,
+  extractWhiteBgCutout,
   slicePortraitQuadCanvas,
   stripOuterWhiteCorners,
   tintEnemySprite,
@@ -135,9 +142,19 @@ const PORTRAIT_SHEETS: Array<{ url: string; units: [UnitId | null, UnitId | null
   },
 ];
 
+const CUTIN_ART_URLS: Partial<Record<UnitId, string>> = {
+  aegis_automaton: cutinAegisAutomatonUrl,
+  voltaic_sniper: cutinVoltaicSniperUrl,
+  field_chirurgeon: cutinFieldChirurgeonUrl,
+  siege_dreadnought: cutinSiegeDreadnoughtUrl,
+  ironclad_mortar: cutinIroncladMortarUrl,
+  ash_inquisitor: cutinAshInquisitorUrl,
+};
+
 class SpriteAtlas {
   private readonly sprites = new Map<string, HTMLCanvasElement>();
   private readonly portraits = new Map<UnitId, string>();
+  private readonly cutins = new Map<UnitId, string>();
   private readonly circlePortraitCanvases = new Map<UnitId, HTMLCanvasElement>();
   private readonly textures = new Map<TextureKey, HTMLImageElement>();
   private readonly listeners = new Set<() => void>();
@@ -218,6 +235,17 @@ class SpriteAtlas {
     this.loadNineSliceCssVar('--skin-steel-9slice', uiBtnSteel9SliceUrl, 520);
     this.loadNineSliceCssVar('--skin-gold-9slice', uiBtnGold9SliceUrl, 520);
     this.loadNineSliceCssVar('--skin-gauge-9slice', uiGaugeSlot9SliceUrl, 520);
+
+    // Full-body transparent cutouts for Epic & Legendary battle unlock Cut-Ins
+    for (const [uid, url] of Object.entries(CUTIN_ART_URLS) as Array<[UnitId, string]>) {
+      const img = new Image();
+      img.src = url;
+      img.onload = () => {
+        const clean = extractWhiteBgCutout(img, 512);
+        this.cutins.set(uid, clean.toDataURL('image/png'));
+        this.emit();
+      };
+    }
   }
 
   private registerSprite(key: SpriteKey, clean: HTMLCanvasElement): void {
@@ -275,6 +303,11 @@ class SpriteAtlas {
   public getPortraitUrl(unitId: UnitId): string | null {
     if (!this.initialized) this.init();
     return this.portraits.get(unitId) ?? null;
+  }
+
+  public getCutInUrl(unitId: UnitId): string | null {
+    if (!this.initialized) this.init();
+    return this.cutins.get(unitId) ?? null;
   }
 
   public getCirclePortraitCanvas(unitId: UnitId): HTMLCanvasElement | null {

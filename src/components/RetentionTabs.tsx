@@ -65,7 +65,7 @@ export function ForgedActionBtn({
         if (ready) onClick();
         else if (canDismissClaimed) onClaimedClick?.();
       }}
-      className={`${fullWidth ? 'w-full py-2.5 text-sm' : 'px-3 py-1.5 text-[11px] shrink-0'} font-black tracking-wide whitespace-nowrap flex items-center justify-center gap-1 ${stateClass}`}
+      className={`${fullWidth ? 'w-full px-4 py-2.5 text-sm' : 'px-3.5 py-1.5 text-[11px] shrink-0'} font-black tracking-wide whitespace-nowrap flex items-center justify-center gap-1 ${stateClass}`}
     >
       {claimed && !ready && (
         <span className="relative z-10 text-emerald-300 text-[11px] font-black leading-none">✓</span>
@@ -363,7 +363,7 @@ export function ChestPanel({
             hapticsEngine.trigger('success');
             onOpenChest();
           }}
-          className="comic-btn-hazard w-full py-3 font-extrabold text-sm cursor-pointer"
+          className="comic-btn-hazard w-full px-4 py-3 font-extrabold text-sm cursor-pointer"
         >
           {copy.retention.openChest}
         </button>
@@ -377,7 +377,7 @@ export function ChestPanel({
                 hapticsEngine.trigger('light');
                 onChestSpeedUpAd();
               }}
-              className="comic-btn-hazard py-2.5 px-2 text-xs font-black cursor-pointer"
+              className="comic-btn-hazard py-2.5 px-3.5 text-xs font-black whitespace-nowrap cursor-pointer"
             >
               {copy.retention.speedUpAd}
             </button>

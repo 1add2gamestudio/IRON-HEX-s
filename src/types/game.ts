@@ -2,6 +2,8 @@ export type Locale = 'zh' | 'en';
 
 export type AudioTheme = 'foundry';
 
+export type GroundStyleId = 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6';
+
 export type Faction = 'player' | 'enemy' | 'neutral';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -310,6 +312,7 @@ export interface SaveData {
     muted: boolean;
     hapticsEnabled: boolean;
     audioTheme: AudioTheme;
+    groundStyle: GroundStyleId;
   };
 }
 

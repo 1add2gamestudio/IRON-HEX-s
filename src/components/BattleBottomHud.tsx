@@ -50,7 +50,7 @@ const BattleSquadRail = memo(function BattleSquadRail({
           );
         })}
       </div>
-      <div className="game-gauge px-2 py-1 text-[9.5px] font-bold text-[#FFE59B] max-w-[92px] text-center leading-tight shrink-0">
+      <div className="game-gauge px-2.5 py-1 text-[9.5px] font-bold text-[#FFE59B] max-w-[116px] text-center leading-[1.15] shrink-0">
         {tapToFlipLabel}
       </div>
     </div>

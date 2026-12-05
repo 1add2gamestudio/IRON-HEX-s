@@ -178,28 +178,28 @@ export function MetaGuideBanner({
           <div
             onClick={triggerBlockedNudge}
             className={`absolute top-0 left-0 right-0 pointer-events-auto transition-colors duration-150 ${
-              nudged ? 'bg-[#02060A]/88' : 'bg-[#02060A]/80'
+              nudged ? 'bg-[#02060A]/60' : 'bg-[#02060A]/46'
             }`}
             style={{ height: cutout.top }}
           />
           <div
             onClick={triggerBlockedNudge}
             className={`absolute left-0 right-0 bottom-0 pointer-events-auto transition-colors duration-150 ${
-              nudged ? 'bg-[#02060A]/88' : 'bg-[#02060A]/80'
+              nudged ? 'bg-[#02060A]/60' : 'bg-[#02060A]/46'
             }`}
             style={{ top: cutoutBottom }}
           />
           <div
             onClick={triggerBlockedNudge}
             className={`absolute left-0 pointer-events-auto transition-colors duration-150 ${
-              nudged ? 'bg-[#02060A]/88' : 'bg-[#02060A]/80'
+              nudged ? 'bg-[#02060A]/60' : 'bg-[#02060A]/46'
             }`}
             style={{ top: cutout.top, width: cutout.left, height: cutout.height }}
           />
           <div
             onClick={triggerBlockedNudge}
             className={`absolute right-0 pointer-events-auto transition-colors duration-150 ${
-              nudged ? 'bg-[#02060A]/88' : 'bg-[#02060A]/80'
+              nudged ? 'bg-[#02060A]/60' : 'bg-[#02060A]/46'
             }`}
             style={{ top: cutout.top, left: cutoutRight, height: cutout.height }}
           />
@@ -250,7 +250,7 @@ export function MetaGuideBanner({
       ) : (
         <div
           onClick={triggerBlockedNudge}
-          className="absolute inset-0 bg-[#02060A]/80 pointer-events-auto"
+          className="absolute inset-0 bg-[#02060A]/46 pointer-events-auto"
         />
       )}
 
@@ -310,7 +310,7 @@ export function MetaGuideBanner({
                   hapticsEngine.trigger('medium');
                   onAction(step);
                 }}
-                className="comic-btn-hazard px-3 py-2 text-xs font-black whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer"
+                className="comic-btn-hazard px-4 py-2 text-[11px] font-black whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <span>{info.cta}</span>
                 <ArrowRight className="w-3.5 h-3.5" />

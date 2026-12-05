@@ -76,8 +76,20 @@ export function drawBuilding(
       const dh = aspect >= 1 ? drawSize / aspect : drawSize;
       const yOffset = b.kind === 'keep' ? -dh * 0.63 : -dh * 0.59;
 
-      // Warm furnace under-glow for Core Reactor & Foundry, emerald beacon glow for Healer Sanctuary
-      if (b.kind === 'keep' || b.kind === 'mine') {
+      // Vivid molten-gold crucible cauldron glow for Gold Foundry; warm furnace glow for Core Reactor; emerald beacon for Healer Sanctuary
+      if (b.kind === 'mine') {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 5.4 + tile.q);
+        // Wide molten-gold floor spill
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.24 + pulse * 0.14).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(0, s * 0.04, s * 0.88, s * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Hot golden furnace core halo behind Foundry
+        ctx.fillStyle = `rgba(254, 240, 138, ${(0.22 + pulse * 0.14).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.18, s * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (b.kind === 'keep') {
         const pulse = 0.14 + 0.06 * Math.sin(time * 4.5 + tile.q);
         ctx.fillStyle = `rgba(255, 168, 52, ${pulse})`;
         ctx.beginPath();
@@ -105,7 +117,7 @@ export function drawBuilding(
       if (b.kind === 'keep') {
         drawChimneySmoke(ctx, s, time, isPlayer, b.hp / b.maxHp);
       } else if (b.kind === 'mine') {
-        drawProgressBadge(ctx, -s * 0.46, -s * 0.64, s * 0.16, b.timer / b.interval, '#FAD02C');
+        drawFoundryMoltenOverlay(ctx, s, time, b.timer / Math.max(0.01, b.interval), tile.q);
         if (b.tier >= 100) {
           drawTierPips(ctx, s, b.tier >= 250 ? 3 : 2);
         }
@@ -355,6 +367,86 @@ function drawBarracksUnitMedallion(
     ctx.closePath();
     ctx.fill();
   }
+}
+
+function drawFoundryMoltenOverlay(
+  ctx: CanvasRenderingContext2D,
+  s: number,
+  time: number,
+  progress: number,
+  seed: number
+): void {
+  const clamped = Math.max(0, Math.min(1, progress));
+  const payoutPop = clamped < 0.12 ? 1 + (0.12 - clamped) * 1.4 : 1;
+
+  // Rising molten-gold furnace embers around the foundry crucible
+  for (let i = 0; i < 3; i++) {
+    const ph = (time * 1.15 + i * 0.33 + seed * 0.17) % 1;
+    const ex = Math.sin(time * 3.1 + i * 2.4 + seed) * s * 0.28;
+    const ey = -s * 0.26 - ph * s * 0.56;
+    ctx.fillStyle = `rgba(254, 240, 138, ${((1 - ph) * 0.85).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(ex, ey, Math.max(1.5, s * (0.055 * (1 - ph * 0.4))), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Prominent floating burnished-gold Coin Crest & live yield timer ring right above the Foundry
+  const cx = 0;
+  const cy = -s * 0.86;
+  const r = s * 0.31 * payoutPop;
+
+  // Warm radiant aura behind coin medallion
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.38, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Drop shadow
+  ctx.fillStyle = 'rgba(4, 7, 10, 0.72)';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 2, r + 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer recessed dark timer track
+  ctx.strokeStyle = 'rgba(10, 14, 18, 0.94)';
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 1.8, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Live clockwise molten-gold payout ring
+  ctx.strokeStyle = '#FEF08A';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 1.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamped);
+  ctx.stroke();
+
+  // Burnished gold coin disc
+  const coinGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  coinGrad.addColorStop(0, '#FEF9C3');
+  coinGrad.addColorStop(0.45, '#FACC15');
+  coinGrad.addColorStop(1, '#B45309');
+  ctx.fillStyle = coinGrad;
+  ctx.strokeStyle = DIESEL_PALETTE.ink;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner embossed gold ingot diamond mark
+  ctx.fillStyle = '#FFFBEB';
+  ctx.strokeStyle = '#78350F';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 0.46);
+  ctx.lineTo(cx + r * 0.38, cy);
+  ctx.lineTo(cx, cy + r * 0.46);
+  ctx.lineTo(cx - r * 0.38, cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 }
 
 function drawProgressBadge(

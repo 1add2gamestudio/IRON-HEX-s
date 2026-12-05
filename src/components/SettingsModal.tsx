@@ -150,7 +150,7 @@ export function SettingsModal({
               type="button"
               disabled={save.noAdsPurchased}
               onClick={onBuyRemoveAds}
-              className={`w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer ${
+              className={`w-full px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer ${
                 save.noAdsPurchased
                   ? 'comic-btn-stamped cursor-default'
                   : 'comic-btn-hazard'

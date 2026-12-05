@@ -71,7 +71,7 @@ export function WheelGridPanel({
                   else if (adSpinReady) onSpin(true);
                   else handleDismiss();
                 }}
-                className={`min-h-[70px] w-full px-1.5 py-2 flex flex-col items-center justify-center gap-0.5 font-black text-[11px] leading-tight tracking-wide ${
+                className={`min-h-[70px] w-full px-2.5 py-2 flex flex-col items-center justify-center gap-0.5 font-black text-[10.5px] leading-tight tracking-wide ${
                   isSpinning
                     ? 'comic-btn-steel text-amber-200 cursor-wait'
                     : freeSpinReady

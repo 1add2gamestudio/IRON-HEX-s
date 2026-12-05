@@ -184,3 +184,146 @@ export function tintEnemySprite(source: HTMLCanvasElement): HTMLCanvasElement {
   ctx.putImageData(frame, 0, 0);
   return out;
 }
+
+/**
+ * Extracts a crisp transparent cutout from an illustration on a flat #FFFFFF background:
+ * 1) Edge-seeded BFS flood-fill strips all outer white background pixels.
+ * 2) Removes enclosed pure-white background pockets (>= 18px) between arms/legs/chains while keeping small specular glints.
+ * 3) Softly de-halos 1px anti-aliased white fringes touching transparency so characters pop cleanly over dark neon ribbons.
+ */
+export function extractWhiteBgCutout(img: HTMLImageElement, targetSize = 512): HTMLCanvasElement {
+  const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+  const w = aspect >= 1 ? targetSize : Math.max(1, Math.round(targetSize * aspect));
+  const h = aspect >= 1 ? Math.max(1, Math.round(targetSize / aspect)) : targetSize;
+
+  const raw = document.createElement('canvas');
+  raw.width = w;
+  raw.height = h;
+  const ctx = raw.getContext('2d');
+  if (!ctx) return raw;
+
+  ctx.drawImage(img, 0, 0, w, h);
+  const frame = ctx.getImageData(0, 0, w, h);
+  const d = frame.data;
+  const total = w * h;
+  const removed = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  const isOuterWhite = (idx: number): boolean => {
+    const p = idx * 4;
+    const r = d[p];
+    const g = d[p + 1];
+    const b = d[p + 2];
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    return minC > 226 && maxC - minC < 26;
+  };
+
+  const enqueueOuter = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const idx = y * w + x;
+    if (removed[idx]) return;
+    if (isOuterWhite(idx)) {
+      removed[idx] = 1;
+      queue[tail++] = idx;
+    }
+  };
+
+  for (let x = 0; x < w; x++) {
+    enqueueOuter(x, 0);
+    enqueueOuter(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    enqueueOuter(0, y);
+    enqueueOuter(w - 1, y);
+  }
+
+  while (head < tail) {
+    const idx = queue[head++];
+    d[idx * 4 + 3] = 0;
+    const x = idx % w;
+    const y = (idx - x) / w;
+    enqueueOuter(x + 1, y);
+    enqueueOuter(x - 1, y);
+    enqueueOuter(x, y + 1);
+    enqueueOuter(x, y - 1);
+  }
+
+  // Pass 2: strip enclosed pure-white background gaps (between limbs/chains/pistons)
+  const pocketVisited = new Uint8Array(total);
+  const isPureWhitePocket = (idx: number): boolean => {
+    if (removed[idx]) return false;
+    const p = idx * 4;
+    const r = d[p];
+    const g = d[p + 1];
+    const b = d[p + 2];
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    return minC > 243 && maxC - minC < 12;
+  };
+
+  for (let i = 0; i < total; i++) {
+    if (pocketVisited[i] || !isPureWhitePocket(i)) continue;
+    const comp: number[] = [i];
+    pocketVisited[i] = 1;
+    let cHead = 0;
+    while (cHead < comp.length) {
+      const cur = comp[cHead++];
+      const cx = cur % w;
+      const cy = (cur - cx) / w;
+      const neighbors = [
+        cx + 1 < w ? cur + 1 : -1,
+        cx - 1 >= 0 ? cur - 1 : -1,
+        cy + 1 < h ? cur + w : -1,
+        cy - 1 >= 0 ? cur - w : -1,
+      ];
+      for (const n of neighbors) {
+        if (n >= 0 && !pocketVisited[n] && isPureWhitePocket(n)) {
+          pocketVisited[n] = 1;
+          comp.push(n);
+        }
+      }
+    }
+    if (comp.length >= 18) {
+      for (const idx of comp) {
+        removed[idx] = 1;
+        d[idx * 4 + 3] = 0;
+      }
+    }
+  }
+
+  // Pass 3: 1px white-fringe anti-alias cleanup along transparent boundaries
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const idx = y * w + x;
+      if (removed[idx]) continue;
+      if (
+        removed[idx - 1] ||
+        removed[idx + 1] ||
+        removed[idx - w] ||
+        removed[idx + w]
+      ) {
+        const p = idx * 4;
+        const r = d[p];
+        const g = d[p + 1];
+        const b = d[p + 2];
+        const minC = Math.min(r, g, b);
+        const maxC = Math.max(r, g, b);
+        const sat = maxC - minC;
+        if (minC > 180 && sat < 34) {
+          const t = Math.max(0, Math.min(1, (242 - minC) / 62));
+          d[p + 3] = Math.round(d[p + 3] * t);
+          d[p] = Math.round(r * 0.72);
+          d[p + 1] = Math.round(g * 0.72);
+          d[p + 2] = Math.round(b * 0.72);
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(frame, 0, 0);
+  return cropAlphaBounds(raw, 4);
+}
+

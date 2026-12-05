@@ -258,13 +258,14 @@ export function createSquadEntities(params: {
 
   const list: UnitEntity[] = [];
   for (let i = 0; i < def.squadSize; i++) {
-    const spread = (i - (def.squadSize - 1) / 2) * 0.28;
+    const spread = (i - (def.squadSize - 1) / 2) * 0.36;
+    const rowStagger = def.squadSize > 1 ? (i % 2 === 0 ? -0.07 : 0.07) : 0;
     list.push({
       id: nextId(),
       unitId,
       owner,
       x: tile.x + spread,
-      y: tile.y + (owner === 'player' ? -0.18 : 0.18),
+      y: tile.y + (owner === 'player' ? -0.18 : 0.18) + rowStagger,
       hp: Math.round(scaled.hp * mult),
       maxHp: Math.round(scaled.hp * mult),
       atk: Math.round(scaled.atk * mult),

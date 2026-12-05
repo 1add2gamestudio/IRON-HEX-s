@@ -153,8 +153,8 @@ export function LobbyView({
         ))}
       </div>
 
-      {/* Bottom Focal Anchor: Compact Stage Selector Plate + Sleeker Forged DEPLOY Slab */}
-      <div className="relative z-10 px-4 pb-[calc(68px+var(--safe-bottom))] flex flex-col items-center gap-1">
+      {/* Bottom Focal Anchor: Stage Selector Plate + DEPLOY Slab */}
+      <div className="relative z-10 px-4 pb-[calc(68px+var(--safe-bottom))] flex flex-col items-center gap-1.5">
         {/* Compact Riveted Stage Selector Strip */}
         <button
           type="button"
@@ -163,16 +163,16 @@ export function LobbyView({
             hapticsEngine.trigger('light');
             onOpenStageMap();
           }}
-          className="comic-panel-brass px-3 py-1 flex items-center gap-2 cursor-pointer hover:brightness-110 active:translate-y-0.5 transition-all"
+          className="comic-panel-brass px-3.5 py-1 flex items-center gap-2 max-w-full cursor-pointer hover:brightness-110 active:translate-y-0.5 transition-all"
         >
-          <LobbyEmblemIcon kind="map" className="w-3.5 h-3.5" />
-          <span className="text-[11px] font-extrabold text-[#FFE59B] comic-text-stroke whitespace-nowrap">
+          <LobbyEmblemIcon kind="map" className="w-3.5 h-3.5 shrink-0" />
+          <span className="text-[11px] font-extrabold text-[#FFE59B] comic-text-stroke truncate">
             {formatStageCode(stage)} · {copy.zones[stage.zoneIndex]}
           </span>
-          <span className="text-[9.5px] font-mono font-bold text-slate-300 whitespace-nowrap">
+          <span className="text-[9.5px] font-mono font-bold text-slate-300 whitespace-nowrap shrink-0">
             {stage.matchSeconds}s
           </span>
-          <span className="text-[9.5px] font-extrabold text-[#FDE047] underline underline-offset-2 whitespace-nowrap">
+          <span className="text-[9.5px] font-extrabold text-[#FDE047] underline underline-offset-2 whitespace-nowrap shrink-0">
             {copy.lobby.selectStage}
           </span>
         </button>
@@ -187,7 +187,7 @@ export function LobbyView({
             hapticsEngine.trigger('medium');
             onOpenPreMatch();
           }}
-          className="group relative w-[244px] h-[78px] flex flex-col items-center justify-center cursor-pointer iron-plate-shadow transition-transform duration-100 hover:brightness-110 active:translate-y-1 active:brightness-95"
+          className="group relative w-[256px] h-[78px] px-7 flex flex-col items-center justify-center cursor-pointer iron-plate-shadow transition-transform duration-100 hover:brightness-110 active:translate-y-1 active:brightness-95"
         >
           {skins.deployPlate ? (
             <img
@@ -200,15 +200,14 @@ export function LobbyView({
             <div className="absolute inset-2 comic-btn-hazard" />
           )}
 
-          <span className="relative z-10 font-display font-black text-[28px] tracking-[0.14em] leading-none uppercase text-[#1A0D03] drop-shadow-[0_1.5px_0_rgba(255,235,170,0.85)]">
+          <span className="relative z-10 max-w-[184px] truncate font-display font-black text-[25px] tracking-[0.1em] leading-none uppercase text-[#1A0D03] drop-shadow-[0_1.5px_0_rgba(255,235,170,0.85)]">
             {copy.lobby.deployBtn}
           </span>
-          <span className="relative z-10 mt-0.5 text-[9.5px] font-extrabold tracking-wide text-[#2E1605] drop-shadow-[0_1px_0_rgba(255,232,160,0.65)]">
-            {copy.topologies[stage.topology]} · {save.totalWins}W / {save.totalMatches}M
+          <span className="relative z-10 mt-0.5 max-w-[178px] truncate text-[9px] font-extrabold tracking-wide text-[#2E1605] drop-shadow-[0_1px_0_rgba(255,232,160,0.65)]">
+            {copy.topologies[stage.topology]} · {save.totalWins}W/{save.totalMatches}M
           </span>
         </button>
       </div>
-
     </div>
   );
 }

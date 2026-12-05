@@ -228,7 +228,7 @@ export function PreMatchModal({
                 type="button"
                 disabled={crateLoaded}
                 onClick={onRequestCrateAd}
-                className={`px-3 py-2 text-[11px] font-black whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-4 py-2 text-[11px] font-black whitespace-nowrap shrink-0 cursor-pointer ${
                   crateLoaded ? 'comic-btn-steel text-emerald-300' : 'comic-btn-hazard'
                 }`}
               >
@@ -247,7 +247,7 @@ export function PreMatchModal({
               hapticsEngine.trigger('medium');
               onLaunch();
             }}
-            className="comic-btn-hazard w-full py-3.5 rounded-xl font-display font-extrabold text-xl tracking-wider cursor-pointer"
+            className="comic-btn-hazard w-full px-4 py-3.5 rounded-xl font-display font-extrabold text-xl tracking-wider cursor-pointer"
           >
             {copy.preMatch.startBattle}
           </button>

@@ -322,8 +322,21 @@ test('Gacha rules: 25-pull Epic pity, 50-pull Legendary hard pity, duplicate cop
   assert.equal(getUnitRankLabel('legendary', 1), 'SS');
   assert.equal(getUnitRankLabel('legendary', 2), 'SSS');
 
+  // Verify tutorial first pull (totalPulls === 0) strictly guarantees Rare (85%) or Epic (15%), never Common or Legendary
+  for (const sample of [0, 0.001, 0.149, 0.15, 0.5, 0.999]) {
+    const tutSave = createDefaultSave();
+    const tutPull = executeArmoryRequisition(tutSave, 1, () => sample);
+    assert.ok(tutPull !== null);
+    const r = tutPull.results[0];
+    assert.equal(r.rarity === 'rare' || r.rarity === 'epic', true, `Unexpected first-pull rarity ${r.rarity} for roll=${sample}`);
+    assert.equal(r.rarity, sample < 0.15 ? 'epic' : 'rare');
+    assert.equal(r.isNew, true);
+    assert.equal(tutPull.nextSave.gacha.totalPulls, 1);
+  }
+
   // Verify duplicate pull stores copy instead of auto-promoting, then manual promoteUnit advances rank
   const dupSave = createDefaultSave();
+  dupSave.gacha.totalPulls = 1;
   dupSave.crystals = 240;
   dupSave.units.scrap_hound.unlocked = true;
   dupSave.units.scrap_hound.rank = 0;
@@ -345,6 +358,7 @@ test('Gacha rules: 25-pull Epic pity, 50-pull Legendary hard pity, duplicate cop
 
   // Verify overflow refund when already at max rank (rank 2)
   const overflowSave = createDefaultSave();
+  overflowSave.gacha.totalPulls = 1;
   overflowSave.crystals = 120;
   overflowSave.units.trench_warden.rank = 2;
   overflowSave.units.rivet_gunner.rank = 2;

@@ -112,7 +112,8 @@ export function stepBuildings(ctx: BattleSimContext, dt: number, isOverclock: bo
         const yieldGold = getMineYield(b.tier, isOverclock);
         ctx.addGold(b.owner, yieldGold);
         if (b.owner === 'player') {
-          ctx.addFloat(tile.x, tile.y - 0.35, `+${yieldGold}g`, '#FAD02C', 0.95);
+          ctx.addFloat(tile.x, tile.y - 0.52, `+${yieldGold}g`, '#FEF08A', 1.24);
+          ctx.burst(tile.x, tile.y - 0.22, '#FACC15', 5, 'spark');
           ctx.onSfx('coin');
         }
       } else if (b.kind === 'barracks' && b.timer >= b.interval && b.unitId) {

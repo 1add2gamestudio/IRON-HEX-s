@@ -221,7 +221,7 @@ export function BattleResultModal({
               <button
                 type="button"
                 onClick={() => triggerExit('lobby')}
-                className="comic-btn-hazard w-full py-3.5 font-display font-black text-base tracking-wider cursor-pointer ring-2 ring-[#FEF08A] shadow-[0_0_24px_rgba(250,204,21,0.65)]"
+                className="comic-btn-hazard w-full px-4 py-3.5 font-display font-black text-base tracking-wider cursor-pointer ring-2 ring-[#FEF08A] shadow-[0_0_24px_rgba(250,204,21,0.65)]"
               >
                 {copy.battle.guideReturnLobbyBtn}
               </button>
@@ -232,7 +232,7 @@ export function BattleResultModal({
             <button
               type="button"
               onClick={() => triggerExit('next')}
-              className="comic-btn-hazard w-full py-3 font-display font-black text-base tracking-wider cursor-pointer"
+              className="comic-btn-hazard w-full px-4 py-3 font-display font-black text-base tracking-wider cursor-pointer"
             >
               {copy.battle.nextStage}
             </button>
@@ -265,7 +265,7 @@ export function BattleResultModal({
             <button
               type="button"
               onClick={() => triggerExit('retry')}
-              className="comic-btn-hazard py-3 font-extrabold text-xs cursor-pointer"
+              className="comic-btn-hazard px-4 py-3 font-extrabold text-xs cursor-pointer"
             >
               {copy.battle.retry}
             </button>

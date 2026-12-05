@@ -107,12 +107,12 @@ function drawRarityAura(
   const baseY = r * 0.46;
 
   // Ground contact shadow + faction tactical ring
-  ctx.fillStyle = 'rgba(4, 8, 10, 0.64)';
+  ctx.fillStyle = 'rgba(3, 6, 9, 0.72)';
   ctx.beginPath();
-  ctx.ellipse(0, baseY, r * 1.04, r * 0.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, baseY, r * 1.08, r * 0.52, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = pal.ring;
-  ctx.lineWidth = rarity === 'legendary' ? 2.2 : 1.8;
+  ctx.lineWidth = rarity === 'legendary' ? 2.6 : 2.1;
   ctx.stroke();
 
   if (rarity === 'rare') {
@@ -548,57 +548,70 @@ function drawHeavyMech(
   // 3. Broad Hulking Armored Chassis & Multi-Layer Pauldrons
   ctx.fillStyle = isDread ? (u.owner === 'player' ? '#4F6A3F' : '#852D14') : pal.armor;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.0;
-  drawRoundedRect(ctx, -r * 0.82, -r * 0.58, r * 1.64, r * 1.08, r * 0.24);
+  ctx.lineWidth = 2.4;
+  drawRoundedRect(ctx, -r * 0.86, -r * 0.6, r * 1.72, r * 1.12, r * 0.24);
   ctx.fill();
   ctx.stroke();
 
   // Top armor bevel highlight strip
   ctx.fillStyle = pal.armorLight;
-  drawRoundedRect(ctx, -r * 0.7, -r * 0.52, r * 1.4, r * 0.24, r * 0.12);
+  drawRoundedRect(ctx, -r * 0.74, -r * 0.54, r * 1.48, r * 0.26, r * 0.12);
   ctx.fill();
 
   // Oversized riveted shoulder pauldrons with brass trim & studs
   for (const side of [-1, 1]) {
-    const px = side * r * 0.62;
+    const px = side * r * 0.66;
     ctx.fillStyle = isDread ? '#D9A73B' : pal.armorDark;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.7;
-    drawRoundedRect(ctx, px - r * 0.28, -r * 0.6, r * 0.56, r * 0.54, r * 0.16);
+    ctx.lineWidth = 2.1;
+    drawRoundedRect(ctx, px - r * 0.31, -r * 0.64, r * 0.62, r * 0.58, r * 0.16);
     ctx.fill();
     ctx.stroke();
     // Faction stripe on pauldron
     ctx.fillStyle = isDread ? '#991B1B' : pal.trim;
-    ctx.fillRect(px - r * 0.2, -r * 0.42, r * 0.4, r * 0.14);
-    drawRivetDot(ctx, px - r * 0.14, -r * 0.5, r * 0.045, '#FEF08A');
-    drawRivetDot(ctx, px + r * 0.14, -r * 0.5, r * 0.045, '#FEF08A');
+    ctx.fillRect(px - r * 0.22, -r * 0.44, r * 0.44, r * 0.15);
+    drawRivetDot(ctx, px - r * 0.16, -r * 0.54, r * 0.05, '#FEF08A');
+    drawRivetDot(ctx, px + r * 0.16, -r * 0.54, r * 0.05, '#FEF08A');
   }
 
-  // Twin rear boiler smokestacks with animated coal-ember glow & rising steam puffs
-  const puffCycle = (time * 2.2) % 1;
-  for (const sx of [-r * 0.36, r * 0.36]) {
-    const sy = isRearView ? r * 0.12 : -r * 0.5;
+  // Twin rear boiler smokestacks with coal-ember glow & dark comic diesel exhaust plumes
+  for (const sx of [-r * 0.38, r * 0.38]) {
+    const sy = isRearView ? r * 0.12 : -r * 0.52;
     ctx.fillStyle = '#182026';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.9;
     ctx.beginPath();
-    ctx.arc(sx, sy, r * 0.19, 0, Math.PI * 2);
+    ctx.arc(sx, sy, r * 0.21, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = pal.trim;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(sx, sy, r * 0.13, 0, Math.PI * 2);
+    ctx.arc(sx, sy, r * 0.14, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = isDread ? '#FACC15' : '#FB923C';
     ctx.beginPath();
-    ctx.arc(sx, sy, r * 0.08, 0, Math.PI * 2);
+    ctx.arc(sx, sy, r * 0.09, 0, Math.PI * 2);
     ctx.fill();
-    // Subtle animated exhaust wisp
-    ctx.fillStyle = `rgba(226, 232, 240, ${(1 - puffCycle) * 0.38})`;
-    ctx.beginPath();
-    ctx.arc(sx + Math.sin(time * 3 + sx) * r * 0.08, sy - puffCycle * r * 0.48, r * (0.09 + puffCycle * 0.12), 0, Math.PI * 2);
-    ctx.fill();
+    // Layered comic diesel exhaust puffs drifting upward
+    for (let p = 0; p < 2; p++) {
+      const puffCycle = (time * 1.9 + p * 0.5 + (sx > 0 ? 0.22 : 0)) % 1;
+      const puffX = sx + Math.sin(time * 2.8 + sx + p * 2.1) * r * (0.1 + puffCycle * 0.1);
+      const puffY = sy - r * 0.12 - puffCycle * r * 0.68;
+      const puffR = r * (0.11 + puffCycle * 0.16);
+      const alpha = (1 - puffCycle) * 0.52;
+      ctx.fillStyle = `rgba(30, 38, 46, ${alpha})`;
+      ctx.strokeStyle = `rgba(9, 13, 15, ${alpha * 0.85})`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(puffX, puffY, puffR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = `rgba(226, 232, 240, ${alpha * 0.45})`;
+      ctx.beginPath();
+      ctx.arc(puffX - puffR * 0.22, puffY - puffR * 0.2, puffR * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // Dreadnought gilded war banner crest above chassis
@@ -694,26 +707,26 @@ function drawArticulatedInfantry(
   const bob = u.isMoving ? Math.abs(stride) * r * 0.11 : Math.sin(time * 3.2) * r * 0.025;
   const atk = u.attackAnim > 0 ? Math.sin(u.attackAnim * Math.PI) : 0;
 
-  // 1. Articulated Alternating Armored Boots with metallic toe-caps
-  const footSpread = r * 0.3;
-  const leftFootY = r * 0.32 + stride * r * 0.33;
-  const rightFootY = r * 0.32 - stride * r * 0.33;
+  // 1. Articulated Alternating Armored Boots with heavy steel toe-caps
+  const footSpread = r * 0.33;
+  const leftFootY = r * 0.34 + stride * r * 0.34;
+  const rightFootY = r * 0.34 - stride * r * 0.34;
 
   for (const [fx, fy] of [
     [-footSpread, leftFootY],
     [footSpread, rightFootY],
   ]) {
-    ctx.fillStyle = '#161D22';
+    ctx.fillStyle = '#141B20';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.85;
     ctx.beginPath();
-    ctx.ellipse(fx, fy, r * 0.22, r * 0.28, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, fy, r * 0.25, r * 0.3, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     // Steel boot toe cap highlight
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = '#64748B';
     ctx.beginPath();
-    ctx.ellipse(fx, fy + (isRearView ? -r * 0.08 : r * 0.08), r * 0.12, r * 0.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, fy + (isRearView ? -r * 0.09 : r * 0.09), r * 0.14, r * 0.11, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1046,33 +1059,38 @@ function drawArticulatedInfantry(
     }
   }
 
-  // 2. Sculpted Shoulders, Layered Armored Coat Torso & Belt
+  // 2. Sculpted Broad Shoulders, Layered Armored Greatcoat Torso & Collar Gorget
   ctx.fillStyle = pal.coatDark;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.8;
-  drawRoundedRect(ctx, -r * 0.6, -r * 0.36, r * 1.2, r * 0.76, r * 0.26);
+  ctx.lineWidth = 2.15;
+  drawRoundedRect(ctx, -r * 0.65, -r * 0.38, r * 1.3, r * 0.8, r * 0.26);
   ctx.fill();
   ctx.stroke();
 
-  // Inner torso coat highlight
+  // Inner torso coat highlight + brass collar gorget trim
   ctx.fillStyle = pal.coat;
-  drawRoundedRect(ctx, -r * 0.5, -r * 0.3, r * 1.0, r * 0.6, r * 0.2);
+  drawRoundedRect(ctx, -r * 0.54, -r * 0.32, r * 1.08, r * 0.64, r * 0.2);
   ctx.fill();
+  ctx.strokeStyle = pal.trim;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, -r * 0.22, r * 0.34, 0.12 * Math.PI, 0.88 * Math.PI);
+  ctx.stroke();
 
-  // Layered shoulder armor pauldrons with metallic bevel & brass stud
+  // Heavy sloped iron shoulder pauldrons with metallic bevel & brass studs
   for (const side of [-1, 1]) {
     ctx.fillStyle = uid === 'ash_inquisitor' ? '#EAB308' : pal.armor;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.95;
     ctx.beginPath();
-    ctx.ellipse(side * r * 0.52, -r * 0.14, r * 0.25, r * 0.21, side * 0.25, 0, Math.PI * 2);
+    ctx.ellipse(side * r * 0.56, -r * 0.15, r * 0.29, r * 0.24, side * 0.28, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = uid === 'ash_inquisitor' ? '#FEF08A' : pal.armorLight;
     ctx.beginPath();
-    ctx.ellipse(side * r * 0.5, -r * 0.2, r * 0.14, r * 0.08, side * 0.25, 0, Math.PI * 2);
+    ctx.ellipse(side * r * 0.54, -r * 0.22, r * 0.17, r * 0.095, side * 0.28, 0, Math.PI * 2);
     ctx.fill();
-    drawRivetDot(ctx, side * r * 0.56, -r * 0.1, r * 0.04, pal.trim);
+    drawRivetDot(ctx, side * r * 0.61, -r * 0.1, r * 0.048, pal.trim);
   }
 
   // 3. Rear View Signature Equipment vs Front View Layered Chestplate & Bandolier
@@ -1227,10 +1245,10 @@ function drawArticulatedInfantry(
   }
 
   // 4. Bespoke Head / Helmet Silhouette per Unit!
-  const headR = r * 0.38;
-  const headY = -r * 0.36;
+  const headR = r * 0.41;
+  const headY = -r * 0.37;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.7;
+  ctx.lineWidth = 2.0;
 
   if (uid === 'voltaic_sniper' || uid === 'field_chirurgeon') {
     // Pointed Recon / Alchemist Hood
@@ -1378,13 +1396,13 @@ export function drawArticulatedUnit(
 
   const sizeMult =
     def.rarity === 'legendary'
-      ? 1.54
+      ? 1.58
       : def.rarity === 'epic'
-        ? 1.28
+        ? 1.38
         : def.rarity === 'rare'
-          ? 1.14
-          : 1.05;
-  const r = scale * 0.35 * sizeMult;
+          ? 1.2
+          : 1.08;
+  const r = scale * 0.45 * sizeMult;
 
   ctx.save();
   ctx.translate(sx, sy);
@@ -1395,7 +1413,7 @@ export function drawArticulatedUnit(
   // Speed-buff aura ring when boosted by Steam Artificer / Solar Hierophant
   if (u.speedBuffTimer > 0) {
     ctx.strokeStyle = 'rgba(45, 212, 191, 0.9)';
-    ctx.lineWidth = 2.0;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.ellipse(0, r * 0.46, r * 1.38, r * 0.66, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -1415,7 +1433,7 @@ export function drawArticulatedUnit(
     ctx.globalAlpha = u.hitFlash * 0.48;
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.arc(0, -r * 0.16, r * 0.84, 0, Math.PI * 2);
+    ctx.arc(0, -r * 0.16, r * 0.86, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
@@ -1423,9 +1441,9 @@ export function drawArticulatedUnit(
   // Crisp HP bar with Epic/Legendary prestige frame
   const hpPct = Math.max(0, u.hp / u.maxHp);
   if (hpPct < 0.98 || def.rarity === 'epic' || def.rarity === 'legendary') {
-    const bw = r * 2.15;
-    const bh = def.rarity === 'legendary' ? 4.5 : 3.5;
-    const by = -r * 1.52;
+    const bw = r * 2.05;
+    const bh = def.rarity === 'legendary' ? 4.8 : 3.8;
+    const by = -r * 1.44;
     ctx.fillStyle =
       def.rarity === 'legendary' ? '#FACC15' : def.rarity === 'epic' ? '#C084FC' : INK;
     ctx.fillRect(-bw / 2 - 1.5, by - 1.5, bw + 3, bh + 3);

@@ -72,7 +72,7 @@ export function SquadCodexView({
             hapticsEngine.trigger('medium');
             onUpgradeKeep();
           }}
-          className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
             !keepCost
               ? 'bg-slate-800 text-slate-400 cursor-default'
               : save.coins >= keepCost
@@ -119,7 +119,7 @@ export function SquadCodexView({
                   hapticsEngine.trigger('success');
                   onClaimCodex(m.count);
                 }}
-                className={`relative py-1.5 px-1 rounded-lg text-[10px] font-black flex flex-col items-center justify-center gap-0.5 border tabular-nums transition-transform active:translate-y-0.5 ${
+                className={`relative py-1.5 px-2 rounded-lg text-[10px] font-black flex flex-col items-center justify-center gap-0.5 border tabular-nums transition-transform active:translate-y-0.5 ${
                   ready
                     ? 'comic-btn-hazard text-[#090D0F] border-[#090D0F] ring-2 ring-amber-300/80 shadow-[0_0_12px_rgba(250,208,44,0.45)] cursor-pointer'
                     : claimed
@@ -331,7 +331,7 @@ export function SquadCodexView({
                         hapticsEngine.trigger('medium');
                         onUpgradeUnit(def.id);
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 tabular-nums cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 tabular-nums cursor-pointer ${
                         !cost
                           ? 'bg-slate-800 text-slate-400 cursor-default'
                           : canUpgrade

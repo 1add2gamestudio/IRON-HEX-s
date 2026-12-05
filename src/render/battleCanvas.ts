@@ -1,7 +1,7 @@
 import type { BattleEngine } from '../core/battleEngine';
 import { findNearestTileKey } from '../core/hexMath';
 import { hapticsEngine } from '../platform/haptics';
-import type { HexTile } from '../types/game';
+import type { GroundStyleId, HexTile } from '../types/game';
 import {
   bakeSeaBackdrop,
   drawBattleAtmosphereOverlay,
@@ -63,6 +63,8 @@ export class BattleCanvasController {
   private lastTutKey: string | null = '__init__';
   private flippableSet = new Set<string>();
   private flippableTiles: HexTile[] = [];
+  private frontierMineTiles: HexTile[] = [];
+  private groundStyle: GroundStyleId = 'v4';
 
   private boardBakeScale = 64;
 
@@ -116,7 +118,8 @@ export class BattleCanvasController {
     onSnapshot: () => void,
     onOverviewChange?: (overview: boolean) => void,
     tapHereLabel = 'TAP HERE',
-    onTutorialNudge?: () => void
+    onTutorialNudge?: () => void,
+    groundStyle: GroundStyleId = 'v4'
   ) {
     spriteAtlas.init();
     this.canvas = canvas;
@@ -128,6 +131,7 @@ export class BattleCanvasController {
     this.onOverviewChange = onOverviewChange;
     this.tapHereLabel = tapHereLabel;
     this.onTutorialNudge = onTutorialNudge;
+    this.groundStyle = groundStyle;
 
     // Hex tile positions are immutable — sort once for painter's order!
     this.sortedTiles = [...this.engine.tiles.values()].sort((a, b) => a.y - b.y);
@@ -168,6 +172,13 @@ export class BattleCanvasController {
 
   public setTapHereLabel(label: string): void {
     this.tapHereLabel = label;
+  }
+
+  public setGroundStyle(style: GroundStyleId): void {
+    if (this.groundStyle !== style) {
+      this.groundStyle = style;
+      this.sceneDirty = true;
+    }
   }
 
   public toggleOverviewMode(): boolean {
@@ -445,13 +456,25 @@ export class BattleCanvasController {
 
     this.flippableSet.clear();
     this.flippableTiles.length = 0;
+    this.frontierMineTiles.length = 0;
     let sig = '';
     for (let i = 0; i < this.sortedTiles.length; i++) {
       const tile = this.sortedTiles[i];
-      if (!tile.revealed && this.engine.canPlayerFlip(tile.key)) {
-        this.flippableSet.add(tile.key);
-        this.flippableTiles.push(tile);
-        sig += tile.key + ';';
+      if (!tile.revealed) {
+        const canFlip = this.engine.canPlayerFlip(tile.key);
+        if (canFlip) {
+          this.flippableSet.add(tile.key);
+          this.flippableTiles.push(tile);
+          sig += tile.key + ';';
+        }
+        if (
+          tile.owner === 'player' &&
+          tile.intent === 'mine' &&
+          this.engine.isPlayerTileFrontier(tile.key)
+        ) {
+          this.frontierMineTiles.push(tile);
+          sig += 'M' + tile.key + ';';
+        }
       }
     }
     if (sig !== this.lastFlippableSig) {
@@ -490,7 +513,7 @@ export class BattleCanvasController {
         !tile.revealed &&
         tile.owner === 'player' &&
         this.engine.isPlayerTileFrontier(tile.key);
-      drawHexTileBase(bctx, tile, bakeCam, false, topo, isFrontierPlayer);
+      drawHexTileBase(bctx, tile, bakeCam, false, topo, isFrontierPlayer, this.groundStyle);
       if (isFrontierPlayer) {
         drawBakedUnrevealedEmblem(
           bctx,
@@ -718,20 +741,27 @@ export class BattleCanvasController {
     const destH = this.boardWorldH * this.cam.scale * 0.87;
     ctx.drawImage(this.boardCanvas, destX, destY, destW, destH);
 
-    // 3. Dynamic tile overlays ONLY for active flip/paint animations + flippable targets
+    // 3. Dynamic tile overlays ONLY for active flip/paint animations + flippable targets + frontier Gold Mines
     const tutKey = this.engine.tutorial.active ? this.engine.tutorial.targetTileKey : null;
     for (let i = 0; i < this.sortedTiles.length; i++) {
       const tile = this.sortedTiles[i];
       if (tile.flipAnim < 1) {
-        drawHexTileBase(ctx, tile, this.cam, true, topo);
+        drawHexTileBase(ctx, tile, this.cam, true, topo, false, this.groundStyle);
       }
       if (tile.paintAnim < 1) {
-        drawHexTileDynamic(ctx, tile, this.cam, time, false, false);
+        drawHexTileDynamic(ctx, tile, this.cam, time, false, false, false);
       }
     }
     for (let i = 0; i < this.flippableTiles.length; i++) {
       const tile = this.flippableTiles[i];
-      drawHexTileDynamic(ctx, tile, this.cam, time, true, tutKey === tile.key);
+      const isMine = tile.intent === 'mine';
+      drawHexTileDynamic(ctx, tile, this.cam, time, true, tutKey === tile.key, isMine);
+    }
+    for (let i = 0; i < this.frontierMineTiles.length; i++) {
+      const tile = this.frontierMineTiles[i];
+      if (!this.flippableSet.has(tile.key)) {
+        drawHexTileDynamic(ctx, tile, this.cam, time, false, tutKey === tile.key, true);
+      }
     }
 
     // 4. Turret tactical firing range rings (subtle on player turrets, bright when inspected)

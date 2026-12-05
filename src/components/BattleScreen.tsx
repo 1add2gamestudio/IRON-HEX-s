@@ -111,7 +111,8 @@ export function BattleScreen({
         setTutorialNudged(true);
         if (nudgeTimerRef.current !== null) window.clearTimeout(nudgeTimerRef.current);
         nudgeTimerRef.current = window.setTimeout(() => setTutorialNudged(false), 450);
-      }
+      },
+      save.settings.groundStyle ?? 'v4'
     );
     controllerRef.current = controller;
     controller.start();
@@ -129,7 +130,7 @@ export function BattleScreen({
     lastCutInSeqRef.current = rev.seq;
     setActiveCutIn(rev);
     if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
-    const durationMs = rev.rarity === 'legendary' ? 2300 : 1900;
+    const durationMs = rev.rarity === 'legendary' ? 1980 : 1680;
     cutInTimerRef.current = window.setTimeout(() => {
       cutInTimerRef.current = null;
       setActiveCutIn(null);
@@ -139,6 +140,10 @@ export function BattleScreen({
   useEffect(() => {
     controllerRef.current?.setTapHereLabel(copy.battle.tutorialTapHere);
   }, [copy.battle.tutorialTapHere]);
+
+  useEffect(() => {
+    controllerRef.current?.setGroundStyle(save.settings.groundStyle ?? 'v4');
+  }, [save.settings.groundStyle]);
 
   useEffect(() => {
     controllerRef.current?.setPaused(paused);
@@ -193,7 +198,7 @@ export function BattleScreen({
         <div className="battle-hud-fast pointer-events-none absolute top-0 inset-x-0 z-10 space-y-1">
           <div
             className={`relative iron-bar-rail border-b-[3px] border-[#B5883B] px-2 safe-pt-battle pb-1.5 grid grid-cols-[44px_1fr_44px] items-center gap-1.5 transition-opacity duration-200 ${
-              isTutorialLocked ? 'pointer-events-none opacity-30' : 'pointer-events-auto'
+              isTutorialLocked ? 'pointer-events-none opacity-60' : 'pointer-events-auto'
             }`}
           >
             {/* Left 44px Control: Overview / Focus Camera Toggle (Balances Right Pause Button) */}
@@ -332,7 +337,7 @@ export function BattleScreen({
           </div>
 
           {snap.lastBanner === 'overclock' && (
-            <div className="mx-auto w-fit px-3.5 py-1 iron-chamfer-sm comic-btn-hazard font-display font-extrabold text-sm tracking-wider">
+            <div className="mx-auto w-fit max-w-[92%] px-4 py-1.5 iron-chamfer-sm comic-btn-hazard font-display font-extrabold text-xs tracking-wider text-center">
               {copy.battle.overclock}
             </div>
           )}
@@ -411,11 +416,11 @@ export function BattleScreen({
         </div>
       )}
 
-      {/* Bottom Battle HUD: Dimmed & Locked during mandatory tutorial steps so player eyes stay strictly on the spotlight hex */}
+      {/* Bottom Battle HUD: Gently dimmed & locked during mandatory tutorial steps while keeping Gold readable */}
       {snap && (
         <div
           className={`transition-opacity duration-200 ${
-            isTutorialLocked ? 'opacity-25 pointer-events-none' : ''
+            isTutorialLocked ? 'opacity-55 pointer-events-none' : ''
           }`}
         >
           <BattleBottomHud snap={snap} save={save} copy={copy} />

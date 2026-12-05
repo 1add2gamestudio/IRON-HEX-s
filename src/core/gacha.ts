@@ -50,11 +50,15 @@ export function performSinglePull(
   const epicRate = getNextEpicRate(nextSave.gacha.epicPity);
   const triggeredHardPity = nextPullNum >= GACHA_CONFIG.hardPityPull;
   const triggeredSoftPity = !triggeredHardPity && nextPullNum >= GACHA_CONFIG.softPityStartPull;
+  const isFirstTutorialPull = nextSave.gacha.totalPulls === 0 && !triggeredHardPity;
 
   let rarity: Rarity;
   const roll = rng();
 
-  if (roll < legendaryRate) {
+  if (isFirstTutorialPull) {
+    // Tutorial first pull: strictly Blue (Rare 85%) or Purple (Epic 15%), never Common or Legendary
+    rarity = roll < 0.15 ? 'epic' : 'rare';
+  } else if (roll < legendaryRate) {
     rarity = 'legendary';
   } else if (nextSave.gacha.epicPity + 1 >= GACHA_CONFIG.epicPityMax) {
     rarity = 'epic';
@@ -84,10 +88,10 @@ export function performSinglePull(
     nextSave.gacha.epicPity += 1;
   }
 
-  // Select unit (Unowned-first guarantee for Legendary until all 3 owned!)
+  // Select unit (Unowned-first guarantee for Legendary and for the tutorial first pull)
   const pool = UNITS_BY_RARITY[rarity];
   let unitId: UnitId;
-  if (rarity === 'legendary') {
+  if (rarity === 'legendary' || isFirstTutorialPull) {
     const unowned = pool.filter((id) => !nextSave.units[id].unlocked);
     const pickPool = unowned.length > 0 ? unowned : pool;
     unitId = pickPool[Math.floor(rng() * pickPool.length)];
