@@ -328,7 +328,7 @@ export function drawParticlesAndFloats(
       const alpha = Math.max(0, Math.min(1, (f.life / f.maxLife) * 1.45));
       const fontSize = Math.round(14.5 * f.scale);
       if (fontSize !== lastFontSize) {
-        ctx.font = `900 ${fontSize}px "Barlow Condensed", sans-serif`;
+        ctx.font = `900 ${fontSize}px "DIN Condensed", "Arial Narrow", "Roboto Condensed", sans-serif`;
         lastFontSize = fontSize;
       }
       ctx.globalAlpha = alpha;

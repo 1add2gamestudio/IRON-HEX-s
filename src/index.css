@@ -6,9 +6,9 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
-    --font-display: 'Barlow Condensed', system-ui, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'DIN Condensed', 'Arial Narrow', 'Roboto Condensed', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Roboto', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    --font-mono: ui-monospace, 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', monospace;
     --tex-iron: url('./assets/images/iron_metal_tex_1795766703157.jpg');
     --tex-gold: url('./assets/images/iron_btn_gold_1795766835393.jpg');
     --skin-steel-9slice: url('./assets/images/ui_btn_steel_9slice_1796002858473.jpg');

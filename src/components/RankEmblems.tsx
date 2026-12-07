@@ -275,7 +275,7 @@ export function UnitRankCrestSvg({
           x="38"
           y={textY + 1.8}
           textAnchor="middle"
-          fontFamily="'Barlow Condensed', 'Oswald', 'Impact', 'Arial Black', sans-serif"
+          fontFamily="'DIN Condensed', 'Arial Narrow', 'Roboto Condensed', 'Impact', 'Arial Black', sans-serif"
           fontWeight="900"
           fontSize={fontSize}
           letterSpacing={letterSpacing}
@@ -292,7 +292,7 @@ export function UnitRankCrestSvg({
           x="38"
           y={textY}
           textAnchor="middle"
-          fontFamily="'Barlow Condensed', 'Oswald', 'Impact', 'Arial Black', sans-serif"
+          fontFamily="'DIN Condensed', 'Arial Narrow', 'Roboto Condensed', 'Impact', 'Arial Black', sans-serif"
           fontWeight="900"
           fontSize={fontSize}
           letterSpacing={letterSpacing}

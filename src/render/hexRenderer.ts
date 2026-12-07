@@ -1092,7 +1092,7 @@ function drawUnrevealedEmblem(
     ctx.arc(0, 0, r * 0.76, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.font = `900 ${Math.round(scale * 0.5)}px "Barlow Condensed", sans-serif`;
+    ctx.font = `900 ${Math.round(scale * 0.5)}px "DIN Condensed", "Arial Narrow", "Roboto Condensed", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 3.2;
@@ -1208,7 +1208,7 @@ function drawUnrevealedEmblem(
 
   // Price stamp right underneath emblem
   const label = isMine ? `${tile.cost}g` : String(tile.cost);
-  ctx.font = `900 ${Math.round(scale * (isMine ? 0.39 : 0.36))}px "Barlow Condensed", sans-serif`;
+  ctx.font = `900 ${Math.round(scale * (isMine ? 0.39 : 0.36))}px "DIN Condensed", "Arial Narrow", "Roboto Condensed", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 3.2;
@@ -1355,7 +1355,7 @@ export function drawTutorialPointer(
 
   // High-contrast stenciled chamfered callout badge above the arrow
   const fontSize = Math.max(13, Math.round(cam.scale * 0.42));
-  ctx.font = `900 ${fontSize}px "Barlow Condensed", "PingFang SC", sans-serif`;
+  ctx.font = `900 ${fontSize}px "DIN Condensed", "Arial Narrow", "Roboto Condensed", "PingFang SC", sans-serif`;
   const textW = ctx.measureText(tapLabel).width;
   const tagW = Math.max(82, textW + 24);
   const tagH = Math.max(26, fontSize + 12);

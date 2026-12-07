@@ -151,7 +151,7 @@ export class BattleEngine {
 
     this.playerPassiveIncome = getKeepStats(opts.save.keepLevel).passiveIncome;
     this.playerGold = (opts.stage.id === 1 ? 70 : 50) + (opts.bonusStartingGold ?? 0);
-    this.aiGold = opts.stage.id === 1 ? 50 : 48 + opts.stage.id * 2;
+    this.aiGold = opts.stage.id <= 2 ? 45 : opts.stage.id <= 5 ? 35 : 30;
     this.aiTimer = opts.stage.id === 1 ? 2.6 : 1.6;
     this.timeRemaining = opts.stage.matchSeconds;
 

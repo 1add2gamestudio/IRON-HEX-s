@@ -1,6 +1,6 @@
 {
-  "name": "Hex Crown",
-  "description": "Portrait hexagonal tile-flip real-time strategy game — Step 1 Proposal & 6-Style Art Direction Pitch Studio.",
+  "name": "IRON HEX — Ashen Foundry",
+  "description": "Grimdark dieselpunk portrait hex-grid real-time strategy game. Flip iron plates, ignite gold foundries, and shatter the enemy Core Reactor.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

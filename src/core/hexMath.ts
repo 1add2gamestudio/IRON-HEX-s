@@ -360,7 +360,7 @@ export function buildIslandMap(
   const tiles = new Map<string, HexTile>();
   const rows = getTopologyRows(topology);
   const keepStats = getKeepStats(playerKeepLevel);
-  const stageBaseKeepHp = 1950 + stageId * 185;
+  const stageBaseKeepHp = 1800 + (stageId - 1) * 95;
   const enemyKeepHp = Math.round(
     Math.max(keepStats.maxHp * 0.92, stageBaseKeepHp) * Math.max(0.84, enemyStatMult)
   );

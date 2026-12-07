@@ -37,6 +37,9 @@ import {
   UNIT_UPGRADE_COINS,
   UNITS,
 } from '../../data/units';
+import { GACHA_CONFIG } from '../../data/shop';
+import { en } from '../../i18n/en';
+import { zh } from '../../i18n/zh';
 import { createDefaultSave } from '../../services/storage';
 import type { BuildingState, UnitEntity, UnitId } from '../../types/game';
 
@@ -1148,6 +1151,140 @@ test('Tutorial lock: strictly blocks off-target tiles, freezes clock during step
   for (let i = 0; i < 110; i++) engine.step(0.05);
   assert.ok(engine.timeRemaining < clockBefore, 'Match clock must resume once guided steps finish');
   assert.equal(engine.tutorial.active, false, 'Step 3 completion banner should auto-dismiss after 5s');
+});
+
+test('20-stage numerical balance: enemy rarity parity, fair Keep HP & AI economy, winnable S1/S10/S20, and synced odds copy', () => {
+  // 1. Every stage enemyDeck includes at least 1 Common (prevents 50g barracks from bypassing rarity tiers)
+  //    and respects the player's 4-Rarity-Slot cap (max 1 Epic, max 1 Legendary).
+  for (const st of STAGES) {
+    const rarities = st.enemyDeck.map((id) => UNITS[id].rarity);
+    assert.ok(
+      rarities.includes('common'),
+      `Stage ${st.id} enemyDeck must include a common unit to keep 50g barracks fair`
+    );
+    assert.ok(
+      rarities.filter((r) => r === 'epic').length <= 1,
+      `Stage ${st.id} enemyDeck must not stack multiple Epic units`
+    );
+    assert.ok(
+      rarities.filter((r) => r === 'legendary').length <= 1,
+      `Stage ${st.id} enemyDeck must not stack multiple Legendary units`
+    );
+    // Effective AI passive income (aiGoldPerSec * 0.72) stays within fair bounds of maxed player Keep (2.96 g/s)
+    assert.ok(
+      st.aiGoldPerSec * 0.72 <= 3.0,
+      `Stage ${st.id} effective AI income ${(st.aiGoldPerSec * 0.72).toFixed(2)} g/s exceeds fair cap`
+    );
+  }
+
+  // 2. Stage 20 Enemy Keep HP stays checkmatable relative to Lv.10 player Keep (3,354 HP)
+  const s20 = getStageDef(20);
+  const s20Map = buildIslandMap(s20.topology, s20.id, 10, s20.enemyStatMult);
+  const s20EnemyKeepHp = s20Map.tiles.get(s20Map.enemyKeepKey)!.building!.maxHp;
+  assert.ok(
+    s20EnemyKeepHp <= 4500,
+    `Stage 20 Enemy Keep HP (${s20EnemyKeepHp}) is too high for fair checkmate`
+  );
+
+  // 3. Deterministic headless battle clearances for Stage 1 (Lv1 starter), Stage 10 (Lv5 F2P), and Stage 20 (Lv10 maxed)
+  const runDeterministicMatch = (
+    stageId: number,
+    keepLv: number,
+    unitLv: number,
+    rank: 0 | 1 | 2,
+    deck: UnitId[],
+    seed: number
+  ) => {
+    let s = seed >>> 0;
+    const rng = () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 0x100000000;
+    };
+    const save = createDefaultSave();
+    save.keepLevel = keepLv;
+    save.activeDeck = [...deck];
+    for (const id of deck) {
+      save.units[id].unlocked = true;
+      save.units[id].level = unitLv;
+      save.units[id].rank = rank;
+    }
+    const stage = getStageDef(stageId);
+    const eng = new BattleEngine({ stage, save, enableTutorial: false, rng });
+    let elapsed = 0;
+    let cd = 0;
+    while (eng.outcome === 'ongoing' && elapsed < stage.matchSeconds + 5) {
+      eng.step(0.05);
+      elapsed += 0.05;
+      cd -= 0.05;
+      if (cd <= 0) {
+        cd = 0.6;
+        const frontier = [...eng.tiles.values()].filter(
+          (t) => !t.revealed && t.owner === 'player' && eng.isPlayerTileFrontier(t.key)
+        );
+        const scored = frontier
+          .map((t) => {
+            let score = 60 + (8 - t.r) * 2;
+            if (t.intent === 'mine') score = 200 - t.cost * 0.2;
+            else if (t.intent === 'barracks') {
+              score = 100 + (8 - t.r) * 4;
+              if (deck.length >= 3 && t.cost === 100) score += 25;
+              if (deck.length >= 4 && t.cost === 250 && elapsed > 45) score += 35;
+            } else if (t.intent === 'tower') score = 85 + (8 - t.r) * 3;
+            return { t, score };
+          })
+          .sort((a, b) => b.score - a.score);
+        if (scored[0]) {
+          if (eng.canPlayerFlip(scored[0].t.key)) {
+            eng.flipTileByPlayer(scored[0].t.key);
+          } else if (scored[0].t.intent !== 'mine') {
+            const aff = scored.find((x) => eng.canPlayerFlip(x.t.key));
+            if (aff && (aff.t.cost <= 50 || eng.playerGold >= aff.t.cost)) {
+              eng.flipTileByPlayer(aff.t.key);
+            }
+          }
+        }
+      }
+    }
+    return eng.outcome;
+  };
+
+  assert.ok(
+    runDeterministicMatch(1, 1, 1, 0, ['trench_warden'], 118).startsWith('victory'),
+    'Stage 1 must be winnable with Lv.1 starter squad'
+  );
+  assert.ok(
+    runDeterministicMatch(
+      10,
+      5,
+      5,
+      0,
+      ['trench_warden', 'cinder_trooper', 'aegis_automaton'],
+      271
+    ).startsWith('victory'),
+    'Stage 10 must be winnable with Lv.5 F2P squad'
+  );
+  assert.ok(
+    runDeterministicMatch(
+      20,
+      10,
+      10,
+      2,
+      ['trench_warden', 'cinder_trooper', 'aegis_automaton', 'siege_dreadnought'],
+      721
+    ).startsWith('victory'),
+    'Stage 20 must be winnable with Lv.10 maxed squad'
+  );
+
+  // 4. Official gacha odds copy in both ZH and EN matches GACHA_CONFIG.pullBaseCoins
+  const expectedCoinsStr = `${GACHA_CONFIG.pullBaseCoins.common}/${GACHA_CONFIG.pullBaseCoins.rare}/${GACHA_CONFIG.pullBaseCoins.epic}/${GACHA_CONFIG.pullBaseCoins.legendary}`;
+  assert.ok(
+    zh.armory.oddsLines.some((line) => line.includes(expectedCoinsStr)),
+    `ZH oddsLines must display exact bonus coins (${expectedCoinsStr})`
+  );
+  assert.ok(
+    en.armory.oddsLines.some((line) => line.includes(expectedCoinsStr)),
+    `EN oddsLines must display exact bonus coins (${expectedCoinsStr})`
+  );
 });
 
 
