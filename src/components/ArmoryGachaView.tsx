@@ -82,7 +82,8 @@ export function ArmoryGachaView({
   };
 
   return (
-    <div className="h-full overflow-y-auto px-3 pb-[calc(92px+var(--safe-bottom))] pt-2 space-y-3.5">
+    <div className="h-full overflow-y-auto px-3 pb-[calc(92px+var(--safe-bottom))] pt-2 space-y-3.5 flex flex-col">
+      <div aria-hidden="true" className="flex-1 min-h-1 shrink-0" />
       {/* Banner Hero Card */}
       <div className="comic-panel-brass rounded-2xl p-4 space-y-3 halftone-bg relative overflow-hidden">
         <div className="flex items-start justify-between gap-2">
@@ -336,6 +337,7 @@ export function ArmoryGachaView({
           </div>
         </div>
       )}
+      <div aria-hidden="true" className="flex-1 min-h-1 shrink-0" />
     </div>
   );
 }

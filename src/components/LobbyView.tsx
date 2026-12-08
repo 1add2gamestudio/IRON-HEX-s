@@ -154,7 +154,7 @@ export function LobbyView({
       </div>
 
       {/* Bottom Focal Anchor: Stage Selector Plate + DEPLOY Slab */}
-      <div className="relative z-10 px-4 pb-[calc(68px+var(--safe-bottom))] flex flex-col items-center gap-1.5">
+      <div className="relative z-10 px-4 pb-[calc(88px+var(--safe-bottom))] flex flex-col items-center gap-1.5">
         {/* Compact Riveted Stage Selector Strip */}
         <button
           type="button"

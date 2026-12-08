@@ -265,7 +265,7 @@ export function BattleScreen({
 
                 {/* Dead-Center Protruding Burnished-Brass War Clock Dial (top strictly clears Dynamic Island) */}
                 <div
-                  className={`relative z-10 w-[60px] h-[60px] -mb-4 mt-0 mx-auto rounded-full flex flex-col items-center justify-center shrink-0 iron-clock-dial ${
+                  className={`relative z-10 w-[60px] h-[60px] mt-0 mx-auto rounded-full flex flex-col items-center justify-center shrink-0 iron-clock-dial ${
                     snap.isOverclock ? 'brightness-125' : ''
                   }`}
                 >

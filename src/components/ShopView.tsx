@@ -34,7 +34,8 @@ export function ShopView({
   const dailyOffers = getDailyBlackMarketOffers(now);
 
   return (
-    <div className="h-full overflow-y-auto px-3 pb-[calc(92px+var(--safe-bottom))] pt-2 space-y-4">
+    <div className="h-full overflow-y-auto px-3 pb-[calc(92px+var(--safe-bottom))] pt-2 space-y-4 flex flex-col">
+      <div aria-hidden="true" className="flex-1 min-h-1 shrink-0" />
       <div className="comic-panel rounded-xl px-3 py-2 text-[11px] text-amber-200/95">
         {FEATURES.ENABLE_IAP ? copy.shop.simNotice : copy.shop.freeLaunchNotice}
       </div>
@@ -267,6 +268,7 @@ export function ShopView({
           })}
         </div>
       </div>
+      <div aria-hidden="true" className="flex-1 min-h-1 shrink-0" />
     </div>
   );
 }
