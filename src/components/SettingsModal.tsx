@@ -45,7 +45,7 @@ export function SettingsModal({
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-slate-200">{copy.settings.language}</span>
           <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0D1418] border border-white/10">
-            {(['zh', 'en'] as const).map((loc) => (
+            {(['en', 'zh'] as const).map((loc) => (
               <button
                 key={loc}
                 type="button"

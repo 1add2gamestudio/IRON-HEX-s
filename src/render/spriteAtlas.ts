@@ -166,6 +166,34 @@ class SpriteAtlas {
     navActive: null,
   };
   private initialized = false;
+  private taskQueues: [Array<() => void>, Array<() => void>, Array<() => void>] = [[], [], []];
+  private queueFlushScheduled = false;
+
+  private enqueueAtlasTask(priority: 0 | 1 | 2, task: () => void): void {
+    this.taskQueues[priority].push(task);
+    if (!this.queueFlushScheduled) {
+      this.queueFlushScheduled = true;
+      window.setTimeout(() => this.flushNextAtlasTask(), 0);
+    }
+  }
+
+  private flushNextAtlasTask(): void {
+    this.queueFlushScheduled = false;
+    const next =
+      this.taskQueues[0].shift() ??
+      this.taskQueues[1].shift() ??
+      this.taskQueues[2].shift();
+    if (!next) return;
+    next();
+    if (
+      this.taskQueues[0].length > 0 ||
+      this.taskQueues[1].length > 0 ||
+      this.taskQueues[2].length > 0
+    ) {
+      this.queueFlushScheduled = true;
+      window.setTimeout(() => this.flushNextAtlasTask(), 0);
+    }
+  }
 
   public init(): void {
     if (this.initialized || typeof window === 'undefined') return;
@@ -177,16 +205,18 @@ class SpriteAtlas {
       img.onload = () => this.textures.set(key, img);
     }
 
-    for (const [key, url] of Object.entries(SINGLE_SPRITE_URLS) as Array<[SpriteKey, string]>) {
-      const img = new Image();
-      img.src = url;
-      img.onload = () => {
-        const clean = chromaKeyAndCrop(img, 0, 0, img.naturalWidth, img.naturalHeight, 192);
-        this.registerSprite(key, clean);
-      };
-    }
+    // Priority 0: Transparent hand-painted UI plates & 9-slice skins needed for instant Lobby paint
+    this.loadUiSkin('deployPlate', uiDeployBtnUrl, 640);
+    this.loadUiSkin('titlePlaque', uiTitlePlaqueUrl, 640);
+    this.loadUiSkin('badgeSquare', uiBadgeSquareUrl, 280);
+    this.loadUiSkin('navIdle', uiNavIdleUrl, 360);
+    this.loadUiSkin('navActive', uiNavActiveUrl, 360);
 
-    // Slice retained hand-painted 2x2 portrait sheets
+    this.loadNineSliceCssVar('--skin-steel-9slice', uiBtnSteel9SliceUrl, 520);
+    this.loadNineSliceCssVar('--skin-gold-9slice', uiBtnGold9SliceUrl, 520);
+    this.loadNineSliceCssVar('--skin-gauge-9slice', uiGaugeSlot9SliceUrl, 520);
+
+    // Priority 1: Portraits & battle building sprites (yielded per task so main thread stays <16ms)
     for (const sheet of PORTRAIT_SHEETS) {
       const img = new Image();
       img.src = sheet.url;
@@ -199,51 +229,55 @@ class SpriteAtlas {
         ];
         sheet.units.forEach((uid, idx) => {
           if (!uid) return;
-          const [col, row] = coords[idx];
-          const canvas = slicePortraitQuadCanvas(img, col, row, 180);
-          this.circlePortraitCanvases.set(uid, createCirclePortraitCanvas(canvas, UNITS[uid].rarity));
-          this.portraits.set(uid, canvas.toDataURL('image/jpeg', 0.92));
+          this.enqueueAtlasTask(1, () => {
+            const [col, row] = coords[idx];
+            const canvas = slicePortraitQuadCanvas(img, col, row, 180);
+            this.circlePortraitCanvases.set(uid, createCirclePortraitCanvas(canvas, UNITS[uid].rarity));
+            this.portraits.set(uid, canvas.toDataURL('image/jpeg', 0.92));
+            this.emit();
+          });
         });
-        this.emit();
       };
     }
 
-    // Load bespoke standalone hand-painted portraits for the 3 new Healer units
     for (const [uid, url] of Object.entries(SINGLE_PORTRAIT_URLS) as Array<[UnitId, string]>) {
       const img = new Image();
       img.src = url;
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 180;
-        canvas.height = 180;
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, 0, 0, 180, 180);
-        this.circlePortraitCanvases.set(uid, createCirclePortraitCanvas(canvas, UNITS[uid].rarity));
-        this.portraits.set(uid, canvas.toDataURL('image/jpeg', 0.92));
-        this.emit();
+        this.enqueueAtlasTask(1, () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, 0, 0, 180, 180);
+          this.circlePortraitCanvases.set(uid, createCirclePortraitCanvas(canvas, UNITS[uid].rarity));
+          this.portraits.set(uid, canvas.toDataURL('image/jpeg', 0.92));
+          this.emit();
+        });
       };
     }
 
-    // Transparent hand-painted UI plates
-    this.loadUiSkin('deployPlate', uiDeployBtnUrl, 640);
-    this.loadUiSkin('titlePlaque', uiTitlePlaqueUrl, 640);
-    this.loadUiSkin('badgeSquare', uiBadgeSquareUrl, 280);
-    this.loadUiSkin('navIdle', uiNavIdleUrl, 360);
-    this.loadUiSkin('navActive', uiNavActiveUrl, 360);
+    for (const [key, url] of Object.entries(SINGLE_SPRITE_URLS) as Array<[SpriteKey, string]>) {
+      const img = new Image();
+      img.src = url;
+      img.onload = () => {
+        this.enqueueAtlasTask(1, () => {
+          const clean = chromaKeyAndCrop(img, 0, 0, img.naturalWidth, img.naturalHeight, 192);
+          this.registerSprite(key, clean);
+        });
+      };
+    }
 
-    // Corner-cleaned 9-slice UI plates bound to CSS variables
-    this.loadNineSliceCssVar('--skin-steel-9slice', uiBtnSteel9SliceUrl, 520);
-    this.loadNineSliceCssVar('--skin-gold-9slice', uiBtnGold9SliceUrl, 520);
-    this.loadNineSliceCssVar('--skin-gauge-9slice', uiGaugeSlot9SliceUrl, 520);
-
-    // Full-body transparent cutouts for Epic & Legendary battle unlock Cut-Ins
+    // Priority 2: Full-body transparent cutouts for Epic & Legendary battle unlock Cut-Ins
     for (const [uid, url] of Object.entries(CUTIN_ART_URLS) as Array<[UnitId, string]>) {
       const img = new Image();
       img.src = url;
       img.onload = () => {
-        const clean = extractWhiteBgCutout(img, 512);
-        this.cutins.set(uid, clean.toDataURL('image/png'));
-        this.emit();
+        this.enqueueAtlasTask(2, () => {
+          const clean = extractWhiteBgCutout(img, 512);
+          this.cutins.set(uid, clean.toDataURL('image/png'));
+          this.emit();
+        });
       };
     }
   }
@@ -260,12 +294,14 @@ class SpriteAtlas {
     const img = new Image();
     img.src = url;
     img.onload = () => {
-      const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
-      const w = Math.min(maxW, img.naturalWidth);
-      const h = Math.max(1, Math.round(w * aspect));
-      const clean = chromaKeyRect(img, w, h);
-      this.uiSkins = { ...this.uiSkins, [slot]: clean.toDataURL('image/png') };
-      this.emit();
+      this.enqueueAtlasTask(0, () => {
+        const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+        const w = Math.min(maxW, img.naturalWidth);
+        const h = Math.max(1, Math.round(w * aspect));
+        const clean = chromaKeyRect(img, w, h);
+        this.uiSkins = { ...this.uiSkins, [slot]: clean.toDataURL('image/png') };
+        this.emit();
+      });
     };
   }
 
@@ -273,21 +309,23 @@ class SpriteAtlas {
     const img = new Image();
     img.src = url;
     img.onload = () => {
-      const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
-      const w = Math.min(maxW, img.naturalWidth);
-      const h = Math.max(1, Math.round(w * aspect));
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, w, h);
-      stripOuterWhiteCorners(ctx, w, h);
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        const blobUrl = URL.createObjectURL(blob);
-        document.documentElement.style.setProperty(cssVar, `url("${blobUrl}")`);
-      }, 'image/png');
+      this.enqueueAtlasTask(0, () => {
+        const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+        const w = Math.min(maxW, img.naturalWidth);
+        const h = Math.max(1, Math.round(w * aspect));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, w, h);
+        stripOuterWhiteCorners(ctx, w, h);
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const blobUrl = URL.createObjectURL(blob);
+          document.documentElement.style.setProperty(cssVar, `url("${blobUrl}")`);
+        }, 'image/png');
+      });
     };
   }
 

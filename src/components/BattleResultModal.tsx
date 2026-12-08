@@ -61,12 +61,26 @@ export function BattleResultModal({
           : copy.battle.defeatTerritory;
 
   const damageVerdict = cg.isVictory
-    ? cg.isUnscathed
-      ? copy.battle.playerKeepFlawless
-      : `${copy.battle.playerKeepLost} ${cg.lossPct}%`
-    : cg.isUnscathed
-      ? copy.battle.enemyKeepFull
-      : `${copy.battle.enemyKeepLost} ${cg.lossPct}%`;
+    ? cg.isCheckmate && cg.isUnscathed
+      ? copy.battle.cgVerdictFlawlessCheckmate
+      : cg.isCheckmate
+        ? `${copy.battle.cgVerdictCheckmate} (-${cg.lossPct}%)`
+        : `${copy.battle.cgVerdictPlayerTerritory} ${cg.playerTerritoryPct}%`
+    : cg.isCheckmate && cg.isUnscathed
+      ? copy.battle.cgVerdictEnemyFlawlessCheckmate
+      : cg.isCheckmate
+        ? `${copy.battle.cgVerdictEnemyCheckmate} (-${cg.lossPct}%)`
+        : `${copy.battle.cgVerdictEnemyTerritory} ${cg.enemyTerritoryPct}%`;
+
+  const defeatTip = cg.isVictory
+    ? null
+    : snap.minesBuilt < 2
+      ? copy.battle.defeatTips.mines
+      : snap.tilesFlipped < 6
+        ? copy.battle.defeatTips.frontline
+        : snap.outcome === 'defeat_checkmate'
+          ? copy.battle.defeatTips.core
+          : copy.battle.defeatTips.upgrade;
 
   const triggerExit = (action: 'lobby' | 'next' | 'retry') => {
     audioEngine.play('click');
@@ -137,6 +151,12 @@ export function BattleResultModal({
             </div>
           </div>
         </div>
+
+        {defeatTip && (
+          <div className="bg-[#1C1418]/95 border border-rose-400/50 rounded-lg px-3 py-2 text-[11px] font-semibold text-amber-200 leading-snug text-left">
+            {defeatTip}
+          </div>
+        )}
 
         {result.unlockedNewCg && (
           <div className="text-[11px] font-extrabold text-[#FFE59B] comic-text-stroke tracking-wide">

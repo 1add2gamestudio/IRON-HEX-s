@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getAdaptiveAiModifiers } from '../ai';
 import { BattleEngine } from '../battleEngine';
+import { resolveBattleCgTier } from '../battleCg';
 import { createSquadEntities, findMarchGoal } from '../battleQueries';
 import {
   computeBuildingDamage,
@@ -1287,7 +1288,92 @@ test('20-stage numerical balance: enemy rarity parity, fair Keep HP & AI economy
   );
 });
 
+test('CG tier rules: unscathed Checkmate (V3/D3), damaged Checkmate (V2/D2), and Time-up Territory (V1/D1)', () => {
+  const baseSnap = new BattleEngine({
+    stage: getStageDef(1),
+    save: createDefaultSave(),
+    enableTutorial: false,
+  }).getSnapshot();
 
+  // Victory III: unscathed Player Core shatters Enemy Core
+  const v3 = resolveBattleCgTier({
+    ...baseSnap,
+    outcome: 'victory_checkmate',
+    playerKeepHp: 1200,
+    playerKeepMaxHp: 1200,
+    playerKeepEverDamaged: false,
+    enemyKeepHp: 0,
+    playerTileCount: 38,
+    enemyTileCount: 62,
+  });
+  assert.equal(v3.tier, 'victory_3');
+  assert.equal(v3.isUnscathed, true);
 
+  // Victory II: damaged Player Core shatters Enemy Core (any territory %)
+  const v2 = resolveBattleCgTier({
+    ...baseSnap,
+    outcome: 'victory_checkmate',
+    playerKeepHp: 900,
+    playerKeepMaxHp: 1200,
+    playerKeepEverDamaged: true,
+    enemyKeepHp: 0,
+    playerTileCount: 45,
+    enemyTileCount: 55,
+  });
+  assert.equal(v2.tier, 'victory_2');
+  assert.equal(v2.isUnscathed, false);
+  assert.equal(v2.lossPct, 25);
 
+  // Victory I: timer expired, won on territory (even if unscathed or 80% tiles)
+  const v1 = resolveBattleCgTier({
+    ...baseSnap,
+    outcome: 'victory_territory',
+    playerKeepHp: 1200,
+    playerKeepMaxHp: 1200,
+    playerKeepEverDamaged: false,
+    enemyKeepHp: 1200,
+    playerTileCount: 80,
+    enemyTileCount: 20,
+  });
+  assert.equal(v1.tier, 'victory_1');
+  assert.equal(v1.playerTerritoryPct, 80);
 
+  // Defeat III: unscathed Enemy Core shatters Player Core
+  const d3 = resolveBattleCgTier({
+    ...baseSnap,
+    outcome: 'defeat_checkmate',
+    playerKeepHp: 0,
+    enemyKeepHp: 1200,
+    enemyKeepMaxHp: 1200,
+    enemyKeepEverDamaged: false,
+    playerTileCount: 60,
+    enemyTileCount: 40,
+  });
+  assert.equal(d3.tier, 'defeat_3');
+  assert.equal(d3.isUnscathed, true);
+
+  // Defeat II: damaged Enemy Core shatters Player Core
+  const d2 = resolveBattleCgTier({
+    ...baseSnap,
+    outcome: 'defeat_checkmate',
+    playerKeepHp: 0,
+    enemyKeepHp: 400,
+    enemyKeepMaxHp: 1200,
+    enemyKeepEverDamaged: true,
+    playerTileCount: 62,
+    enemyTileCount: 38,
+  });
+  assert.equal(d2.tier, 'defeat_2');
+  assert.equal(d2.isUnscathed, false);
+  assert.equal(d2.lossPct, 67);
+
+  // Defeat I: timer expired, lost on territory
+  const d1 = resolveBattleCgTier({
+    ...baseSnap,
+    outcome: 'defeat_territory',
+    playerTileCount: 25,
+    enemyTileCount: 75,
+  });
+  assert.equal(d1.tier, 'defeat_1');
+  assert.equal(d1.enemyTerritoryPct, 75);
+});

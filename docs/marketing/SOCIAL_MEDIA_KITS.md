@@ -126,7 +126,7 @@ Would love feedback from fellow mobile RTS fans on map balance and unit synergie
 ### 60-Second Structure
 1. **0:00–0:08 (Cold Open)**: Stage 4-5 Dreadnought Citadel mid-battle clash — Siege Dreadnought + Ironclad Mortar breaking through enemy frontline, hard cut to title slam `IRON HEX — ASHEN FOUNDRY`.
 2. **0:08–0:22 (Frontier Economy)**: Show Stage 1-1 / 2-1 opening: flipping the starter Gold Foundry (`50g`), chaining two frontier Barracks, watching units paint enemy red hexes green while Sentry Turrets hold the bridge chokepoint.
-3. **0:22–0:36 (4-Rarity Squad & Cut-In Climax)**: Quick 4-second cut through the Squad Armory (`Common → Rare → Epic → Legendary`), then back into battle flipping a `250g` Barracks → full-screen **Legendary Cut-In** (`Siege Dreadnought` & `Ash Inquisitor`).
+3. **0:22–0:36 (4-Rarity Squad & Cut-In Climax)**: Quick 4-second cut through the Squad Armory (`Common → Rare → Epic → Legendary`), then back into battle flipping a `250g` Barracks → full-screen **Legendary Cut-In** (`Siege Dreadnought` & `Solar Hierophant`).
 4. **0:36–0:50 (Overclock Surge & Checkmate)**: Final-minute Overclock banner flashes, gold accelerates, dual-lane siege tears down the Enemy Core Reactor (`HP 0`) → **CHECKMATE VICTORY** + hand-painted Victory CG.
 5. **0:50–0:60 (End Card & Call to Action)**: Display `kit4-video-thumb-1280x720.png` specs (`20 Stages · 12 Units · 100% Offline · Zero Ads · Zero IAP · EN / 简体中文`).
 

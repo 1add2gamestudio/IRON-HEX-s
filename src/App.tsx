@@ -28,7 +28,7 @@ import { hapticsEngine } from './platform/haptics';
 import { spriteAtlas, type UiSkinUrls } from './render/spriteAtlas';
 import { monetizationService } from './services/monetization';
 import { loadSave, persistSave } from './services/storage';
-import type { Locale, SaveData } from './types/game';
+import type { SaveData } from './types/game';
 
 type MainTab = 'battle' | 'squad' | 'armory' | 'shop';
 
@@ -231,18 +231,6 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    audioEngine.play('click');
-                    hapticsEngine.trigger('light');
-                    const nextLoc: Locale = save.locale === 'zh' ? 'en' : 'zh';
-                    actions.updateSave((s) => ({ ...s, locale: nextLoc }));
-                  }}
-                  className="comic-btn-steel px-2.5 py-1.5 text-[10px] font-extrabold whitespace-nowrap cursor-pointer"
-                >
-                  {save.locale === 'zh' ? '中/EN' : 'EN/中'}
-                </button>
                 <button
                   type="button"
                   onClick={() => {

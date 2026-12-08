@@ -66,6 +66,12 @@ export interface GameCopy {
     defeatTerritory: string;
     checkmateNote: string;
     territoryNote: string;
+    defeatTips: {
+      mines: string;
+      frontline: string;
+      core: string;
+      upgrade: string;
+    };
     doubleCoinsAd: string;
     doubledTag: string;
     nextStage: string;
@@ -90,10 +96,12 @@ export interface GameCopy {
     overviewBtn: string;
     focusBtn: string;
     dragHint: string;
-    playerKeepFlawless: string;
-    playerKeepLost: string;
-    enemyKeepFull: string;
-    enemyKeepLost: string;
+    cgVerdictFlawlessCheckmate: string;
+    cgVerdictCheckmate: string;
+    cgVerdictPlayerTerritory: string;
+    cgVerdictEnemyFlawlessCheckmate: string;
+    cgVerdictEnemyCheckmate: string;
+    cgVerdictEnemyTerritory: string;
     cgLabels: {
       victory_3: string;
       victory_2: string;
@@ -303,7 +311,7 @@ export const en: GameCopy = {
     stagePrefix: 'Stage',
     deployBtn: 'DEPLOY',
     selectStage: 'Campaign Map',
-    checkIn: '7-Day Sign',
+    checkIn: 'Sign-In',
     tasks: 'Newbie',
     chest: 'Supply',
     wheel: 'Wheel',
@@ -351,6 +359,12 @@ export const en: GameCopy = {
     defeatTerritory: 'OUTNUMBERED · DEFEAT',
     checkmateNote: 'Enemy Core Reactor destroyed — instant Checkmate!',
     territoryNote: 'Timer expired — decided by painted hexes.',
+    defeatTips: {
+      mines: 'Tip: Flip your Gold Foundries first so steady gold bursts fuel early Barracks.',
+      frontline: 'Tip: Chain frontier tiles forward and open 2+ Barracks early to hold territory.',
+      core: 'Tip: Place Sentry Turrets beside your Core and upgrade Core Reactor HP in Squad.',
+      upgrade: 'Tip: Upgrade Core & Squad units in Citadel, or smash the Enemy Core directly!',
+    },
     doubleCoinsAd: '2x Coins (Ad)',
     doubledTag: '2x Claimed',
     nextStage: 'Next Stage',
@@ -375,15 +389,17 @@ export const en: GameCopy = {
     popBarracks: 'BARRACKS!',
     popTower: 'TURRET!',
     replayStage: 'Replay',
-    territoryYou: 'Your Land',
-    territoryEnemy: 'Enemy Land',
+    territoryYou: 'YOU',
+    territoryEnemy: 'ENEMY',
     overviewBtn: 'Map',
     focusBtn: 'Focus',
     dragHint: 'Drag map to pan · Tap turret for range',
-    playerKeepFlawless: 'Your Citadel Unscathed (0% Lost)',
-    playerKeepLost: 'Your Citadel Damage',
-    enemyKeepFull: 'Enemy Citadel Unscathed (0% Lost)',
-    enemyKeepLost: 'Enemy Citadel Damage',
+    cgVerdictFlawlessCheckmate: 'Flawless Core Checkmate',
+    cgVerdictCheckmate: 'Checkmate · Core HP',
+    cgVerdictPlayerTerritory: 'Time Up · Your Hexes',
+    cgVerdictEnemyFlawlessCheckmate: 'Enemy Flawless Checkmate',
+    cgVerdictEnemyCheckmate: 'Core Lost · Enemy Core',
+    cgVerdictEnemyTerritory: 'Time Up · Enemy Hexes',
     cgLabels: {
       victory_3: 'Victory CG III · Flawless Triumph',
       victory_2: 'Victory CG II · Hard-Fought Win',
@@ -562,12 +578,12 @@ export const en: GameCopy = {
     cgLockedTag: 'Locked',
     cgNewBadge: 'NEW CG UNLOCKED · Claim in Feats!',
     cgConditions: {
-      victory_3: 'Win with your Citadel completely unscathed (0% damage taken)',
-      victory_2: 'Win with 1%–40% Citadel HP lost (or healed after damage)',
-      victory_1: 'Win after losing more than 40% Citadel HP',
-      defeat_1: 'Lose after dealing more than 40% damage to Enemy Citadel',
-      defeat_2: 'Lose after dealing 1%–40% damage to Enemy Citadel',
-      defeat_3: 'Lose while Enemy Citadel remains unscathed (0% lost)',
+      victory_3: 'Shatter the Enemy Core while your Core stays at 100% HP',
+      victory_2: 'Shatter the Enemy Core after your Core has taken damage',
+      victory_1: 'Hold more hexes when time runs out (both Cores intact)',
+      defeat_1: 'Hold fewer hexes when time runs out (both Cores intact)',
+      defeat_2: 'Lose your Core after dealing damage to the Enemy Core',
+      defeat_3: 'Lose your Core while the Enemy Core stays at 100% HP',
     },
     tasks: {
       task_win_1: 'Win your first battle',
@@ -584,11 +600,11 @@ export const en: GameCopy = {
       ach_checkmate_5: 'Core Breaker: 5 Checkmate victories',
       ach_pulls_10: 'Quartermaster: 10 Armory pulls',
       ach_stage_10: 'Strait Conqueror: Clear Stage 10',
-      ach_cg_victory_3: 'CG · Victory III (Flawless Citadel)',
-      ach_cg_victory_2: 'CG · Victory II (Battle-Tested Win)',
-      ach_cg_victory_1: 'CG · Victory I (Pyrrhic Triumph)',
-      ach_cg_defeat_1: 'CG · Defeat I (Narrow Retreat)',
-      ach_cg_defeat_2: 'CG · Defeat II (Heavy Setback)',
+      ach_cg_victory_3: 'CG · Victory III (Flawless Checkmate)',
+      ach_cg_victory_2: 'CG · Victory II (Battered Checkmate)',
+      ach_cg_victory_1: 'CG · Victory I (Territory Win)',
+      ach_cg_defeat_1: 'CG · Defeat I (Territory Loss)',
+      ach_cg_defeat_2: 'CG · Defeat II (Hard-Fought Defeat)',
       ach_cg_defeat_3: 'CG · Defeat III (Crushing Rout)',
     },
   },

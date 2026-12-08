@@ -120,7 +120,7 @@ export function WheelGridPanel({
           return (
             <div
               key={slice.id}
-              className={`game-gauge relative min-h-[70px] px-1.5 py-2 flex flex-col items-center justify-center text-center transition-all duration-75 ${
+              className={`game-gauge relative min-h-[70px] px-1.5 py-2 flex flex-col items-center justify-center text-center transition-[filter,opacity] duration-75 ${
                 isActive
                   ? 'wheel-slot-active'
                   : isWinner
@@ -184,7 +184,7 @@ export function WheelGridPanel({
       </div>
 
       {wheelPrize && !isSpinning && (
-        <div className="comic-panel-brass py-2 px-3 text-xs font-black text-amber-200 flex items-center justify-center gap-2 animate-pod-slam">
+        <div className="comic-panel-brass py-2 px-3 text-xs font-black text-amber-200 flex items-center justify-center gap-2">
           <span className="text-emerald-300">✓</span>
           <RewardInline reward={wheelPrize} />
         </div>

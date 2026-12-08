@@ -53,10 +53,10 @@ Expand step-by-step from your Core Reactor terrace across 90+ hexagonal iron pla
 
 ■ 4-RARITY TACTICAL SQUAD · 12 HAND-PAINTED UNITS
 Build a 4-slot strike force with one unit per rarity tier — Common, Rare, Epic, and Legendary — balancing frontline Melee tanks, splash Ranged gunners, and Battle Medics:
-• Common (C → C++): Trench Warden · Rivet Gunner · Field Medic
-• Rare (B → B++): Piston Lancer · Cinder Trooper · Sapper Engineer
-• Epic (A → A++): Aegis Automaton · Voltaic Sniper · Field Chirurgeon
-• Legendary (S → SSS): Siege Dreadnought · Ironclad Mortar · Ash Inquisitor
+• Common (C → C++): Trench Warden · Rivet Gunner · Frontline Medic
+• Rare (B → B++): Piston Lancer · Cinder Trooper · Steam Artificer
+• Epic (A → A++): Aegis Automaton · Voltaic Sniper · Alchemist Medic
+• Legendary (S → SSS): Siege Dreadnought · Ironclad Mortar · Solar Hierophant
 
 Higher-tier Barracks (50g / 100g / 250g) increase your odds of rolling Epic & Legendary aces and grant elite combat multipliers, triggering dramatic anime-grade deployment Cut-Ins!
 
@@ -116,10 +116,10 @@ Initial v1.0.0 Free Launch Edition:
 
 ■ 四稀有度战术编队 · 12 名手绘柴油朋克兵种
 白/蓝/紫/金四个稀有度各上阵 1 名兵种，自由搭配近战重盾、远程溅射与战地医疗：
-• 普通（C → C++）：战壕重盾兵 · 铆钉枪手 · 战地医护兵
-• 稀有（B → B++）：活塞枪骑兵 · 余烬喷火兵 · 工兵技师
-• 史诗（A → A++）：圣盾铁卫 · 电弧狙击手 · 战地外科官
-• 传奇（S → SSS）：攻城无畏机甲 · 铁甲迫击炮 · 灰烬审判官
+• 普通（C → C++）：战壕重盾兵 · 铆钉步枪手 · 战地救护兵
+• 稀有（B → B++）：活塞突击骑 · 余烬喷火兵 · 蒸汽修补匠
+• 史诗（A → A++）：铁壁发条巨像 · 电弧狙击手 · 战地炼金医官
+• 传奇（S → SSS）：攻城无畏机甲 · 铁甲重迫击炮 · 圣焰大祭司
 
 翻开 50 / 100 / 250 金不同档位兵营，大幅提升史诗与传奇王牌出率并赋予精英属性加成，首次解锁高阶兵营更触发震撼全屏特写动画！
 
@@ -156,7 +156,7 @@ Initial v1.0.0 Free Launch Edition:
 IRON HEX — Ashen Foundry v1.0.0 is a 100% offline single-player portrait strategy game.
 - No login or account is required to test any feature.
 - No ads, no third-party tracking SDKs, and no real-money in-app purchases are active in this version (Free Launch Edition).
-- First launch on Stage 1-1 includes a 3-step interactive battlefield guide (tap starter Gold Foundry -> left Barracks -> right Barracks) with a Skip button in the top HUD.
+- First launch on Stage 1-1 includes a 3-order guided battlefield tutorial (tap starter Gold Foundry -> left Barracks -> right Barracks) + completion prompt with a Skip button in the top HUD, followed by a 4-step Commander Guide in the lobby.
 - Language can be switched anytime between English and Simplified Chinese via the Settings gear icon on the main lobby.
 - Sound and music are synthesized locally via Web Audio API after first screen tap.
 ```
