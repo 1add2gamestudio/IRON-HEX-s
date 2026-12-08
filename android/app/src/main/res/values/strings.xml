@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">IRON HEX: Ashen Foundry</string>
+    <string name="title_activity_main">IRON HEX: Ashen Foundry</string>
+    <string name="package_name">com.oneaddtwo.ironhex</string>
+    <string name="custom_url_scheme">com.oneaddtwo.ironhex</string>
+</resources>
