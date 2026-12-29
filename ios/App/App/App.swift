@@ -10,6 +10,8 @@ struct CapacitorApp: App {
             CapacitorView()
                 .ignoresSafeArea()
                 .onOpenURL { url in
+                    // Forward to NbSDK (ad-network callbacks), then Capacitor.
+                    _ = AdsBootstrap.handleOpen(url, options: [:])
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in

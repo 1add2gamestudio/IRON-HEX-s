@@ -27,6 +27,16 @@ import { audioEngine } from './platform/audio';
 import { hapticsEngine } from './platform/haptics';
 import { spriteAtlas, type UiSkinUrls } from './render/spriteAtlas';
 import { monetizationService } from './services/monetization';
+import {
+  REWARDED_CRYSTALS,
+  recordRewardedCrystalsClaim,
+  rewardedCrystalsRemainingToday,
+} from './services/adService';
+import {
+  isNativeAdsAvailable,
+  showNativeInterstitial,
+  showNativeRewarded,
+} from './services/adsBridge';
 import { loadSave, persistSave } from './services/storage';
 import type { SaveData } from './types/game';
 
@@ -55,6 +65,7 @@ export default function App() {
   const [rewardPopup, setRewardPopup] = useState<RewardPopupData | null>(null);
   const [armoryOverlayOpen, setArmoryOverlayOpen] = useState(false);
   const [pendingAd, setPendingAd] = useState<(() => void) | null>(null);
+  const [adBusy, setAdBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -139,13 +150,46 @@ export default function App() {
     }, 2200);
   };
 
+  // Rewarded ad: grant ONLY when the SDK reports the reward earned.
+  // Web/dev fallback keeps the simulated overlay so flows stay testable.
   const runSimulatedAd = (onGrant: () => void) => {
-    if (!FEATURES.ENABLE_ADS) return;
-    setPendingAd(() => () => {
-      setPendingAd(null);
-      onGrant();
+    if (!FEATURES.ENABLE_ADS || adBusy) return;
+    if (!isNativeAdsAvailable()) {
+      setPendingAd(() => () => {
+        setPendingAd(null);
+        onGrant();
+      });
+      return;
+    }
+    setAdBusy(true);
+    flashToast(copy.monetization.adLoading);
+    void showNativeRewarded().then(({ rewarded }) => {
+      setAdBusy(false);
+      if (rewarded) onGrant();
+      else flashToast(copy.monetization.adUnavailable);
     });
   };
+
+  const runInterstitialAd = (onDone: () => void) => {
+    if (!FEATURES.ENABLE_ADS || adBusy || !isNativeAdsAvailable()) {
+      if (!isNativeAdsAvailable() && FEATURES.ENABLE_ADS) {
+        setPendingAd(() => () => {
+          setPendingAd(null);
+          onDone();
+        });
+      } else {
+        onDone();
+      }
+      return;
+    }
+    setAdBusy(true);
+    void showNativeInterstitial().then(() => {
+      setAdBusy(false);
+      onDone();
+    });
+  };
+
+
 
   const actions = useGameActions({
     save,
@@ -156,6 +200,17 @@ export default function App() {
     flashToast,
     onShowRewardPopup: setRewardPopup,
   });
+
+  const watchAdForCrystals = () => {
+    if (rewardedCrystalsRemainingToday() <= 0) {
+      flashToast(copy.monetization.freeCrystalsDailyCap);
+      return;
+    }
+    runSimulatedAd(() => {
+      recordRewardedCrystalsClaim();
+      actions.updateSave((s) => ({ ...s, crystals: s.crystals + REWARDED_CRYSTALS }));
+    });
+  };
 
   const startBattleSession = (stageId: number, bonusGold: number, enableTutorial: boolean) => {
     const nextSeq = battleSeq + 1;
@@ -183,7 +238,7 @@ export default function App() {
         startBattleSession(currentStageId, 0, false);
       }
     };
-    if (showInterstitial && action === 'lobby') runSimulatedAd(finishExit);
+    if (showInterstitial && action === 'lobby') runInterstitialAd(finishExit);
     else finishExit();
   };
 
@@ -283,6 +338,7 @@ export default function App() {
                   copy={copy}
                   onPull={actions.pullArmory}
                   onGoShop={() => setTab('shop')}
+                  onWatchAdForCrystals={watchAdForCrystals}
                   onOverlayChange={setArmoryOverlayOpen}
                 />
               )}
@@ -295,6 +351,7 @@ export default function App() {
                   onExchangeCoins={actions.exchangeCoins}
                   onClaimMonthlyDaily={actions.claimMonthlyDaily}
                   onClaimLevelFund={actions.claimLevelFund}
+                  onWatchAdForCrystals={watchAdForCrystals}
                 />
               )}
             </main>

@@ -1,4 +1,5 @@
-import { FEATURES } from '../config/features';
+import { FEATURES, MONETIZATION_ENABLED } from '../config/features';
+import { REWARDED_CRYSTALS } from '../services/adService';
 import { getDailyBlackMarketOffers, todayStamp } from '../core/metaRules';
 import { COIN_EXCHANGE_OFFERS, GACHA_CONFIG, LEVEL_FUND_REWARDS, SHOP_PRODUCTS } from '../data/shop';
 import { getUnitRankLabel, MAX_UNIT_RANK, UNITS } from '../data/units';
@@ -16,6 +17,7 @@ interface ShopViewProps {
   onExchangeCoins: (offerId: string) => void;
   onClaimMonthlyDaily: () => void;
   onClaimLevelFund: (level: number) => void;
+  onWatchAdForCrystals?: () => void;
 }
 
 export function ShopView({
@@ -26,6 +28,7 @@ export function ShopView({
   onExchangeCoins,
   onClaimMonthlyDaily,
   onClaimLevelFund,
+  onWatchAdForCrystals,
 }: ShopViewProps) {
   const now = Date.now();
   const today = todayStamp(now);
@@ -39,6 +42,20 @@ export function ShopView({
       <div className="comic-panel rounded-xl px-3 py-2 text-[11px] text-amber-200/95">
         {FEATURES.ENABLE_IAP ? copy.shop.simNotice : copy.shop.freeLaunchNotice}
       </div>
+
+
+      {MONETIZATION_ENABLED && onWatchAdForCrystals && (
+        <button
+          type="button"
+          onClick={onWatchAdForCrystals}
+          className="comic-btn-hazard w-full py-3 px-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <CrystalIcon className="w-5 h-5" />
+          <span className="font-display text-base font-extrabold">
+            {copy.monetization.freeCrystalsBtn.replace('{n}', String(REWARDED_CRYSTALS))}
+          </span>
+        </button>
+      )}
 
       {/* Daily Black Market Direct-Buy (Epic / Legendary Crystal Sink) */}
       <div className="space-y-2">

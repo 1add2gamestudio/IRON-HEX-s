@@ -1,0 +1,37 @@
+{
+  "isLog": false,
+  "packageName": "com.oneaddtwo.ironhex",
+  "defaultAggregation": "ironsource",
+  "isAppKey": "2b210ab7d",
+  "admobAppId": "ca-app-pub-3940256099942544~3347511713",
+  "facebookAppId": "",
+  "facebookClientToken": "",
+  "seAppKey": "",
+  "adjustToken": "",
+  "signList": [],
+  "bannerIdList": [
+    "839i9ixv87fdk6g8"
+  ],
+  "interIdList": [
+    "62wziml88gep6nzd"
+  ],
+  "rewardIdList": [
+    "jnpnja4mf9g6amlk"
+  ],
+  "nativeAdIdList": [
+    ""
+  ],
+  "splashIdList": [],
+  "maxSdkKey": "",
+  "maxBannerIdList": [],
+  "maxInterIdList": [],
+  "maxRewardIdList": [],
+  "maxNativeIdList": [],
+  "maxSplashIdList": [],
+  "purchaseConfig": {
+    "consumableProductList": [],
+    "nonConsumableProductList": [],
+    "subscribeProductList": [],
+    "iapAdjustRevenueToken": ""
+  }
+}

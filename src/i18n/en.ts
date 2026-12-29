@@ -250,6 +250,10 @@ export interface GameCopy {
     adComplete: string;
     purchaseTitle: string;
     purchaseDone: string;
+    freeCrystalsBtn: string;
+    freeCrystalsDailyCap: string;
+    adLoading: string;
+    adUnavailable: string;
   };
   rewardPopup: {
     title: string;
@@ -626,6 +630,10 @@ export const en: GameCopy = {
     adComplete: 'Supply Granted!',
     purchaseTitle: 'Supply Claimed',
     purchaseDone: 'Items added to your local Citadel.',
+    freeCrystalsBtn: 'Watch ad · +{n} Crystals',
+    freeCrystalsDailyCap: 'Daily free crystals claimed. Come back tomorrow!',
+    adLoading: 'Loading ad…',
+    adUnavailable: 'Ad unavailable right now. Try again later.',
   },
   rewardPopup: {
     title: 'REWARD CLAIMED',

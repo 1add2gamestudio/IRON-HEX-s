@@ -349,6 +349,10 @@ export const zh: GameCopy = {
     adComplete: '补给已发放！',
     purchaseTitle: '军需领取成功',
     purchaseDone: '物资已发放至你的灰烬堡垒。',
+    freeCrystalsBtn: '看广告 · +{n} 水晶',
+    freeCrystalsDailyCap: '今日免费水晶已领完，明天再来！',
+    adLoading: '广告加载中…',
+    adUnavailable: '广告暂时不可用，稍后再试。',
   },
   rewardPopup: {
     title: '获得奖励',

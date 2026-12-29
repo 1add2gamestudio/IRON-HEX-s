@@ -1,6 +1,12 @@
 import UIKit
 
-// Deliberately empty. SwiftUI owns the window, and a scene delegate that implements
-// scene(_:openURLContexts:) would take URL delivery away from App.swift's .onOpenURL.
-// This exists so per-scene UIKit APIs that SwiftUI does not surface have somewhere to go.
-class SceneDelegate: UIResponder, UIWindowSceneDelegate {}
+// SwiftUI owns the window; this exists so per-scene UIKit APIs that SwiftUI
+// does not surface have somewhere to go. ATT must be requested from
+// sceneDidBecomeActive: with the scene lifecycle the app-delegate
+// become-active callback may never fire (Potion Sort lesson).
+// AdsBootstrap guards on ATT status + a pending flag, so no double prompt.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        AdsBootstrap.handleDidBecomeActive()
+    }
+}

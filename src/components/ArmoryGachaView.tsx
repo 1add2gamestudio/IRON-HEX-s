@@ -1,6 +1,7 @@
 import { Info, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { FEATURES } from '../config/features';
+import { FEATURES, MONETIZATION_ENABLED } from '../config/features';
+import { REWARDED_CRYSTALS } from '../services/adService';
 import { getNextEpicRate, getNextLegendaryRate } from '../core/gacha';
 import { GACHA_CONFIG } from '../data/shop';
 import { getUnitRankLabel } from '../data/units';
@@ -19,6 +20,7 @@ interface ArmoryGachaViewProps {
   copy: GameCopy;
   onPull: (count: 1 | 10) => GachaPullResult[] | null;
   onGoShop: () => void;
+  onWatchAdForCrystals?: () => void;
   onOverlayChange?: (open: boolean) => void;
 }
 
@@ -27,6 +29,7 @@ export function ArmoryGachaView({
   copy,
   onPull,
   onGoShop,
+  onWatchAdForCrystals,
   onOverlayChange,
 }: ArmoryGachaViewProps) {
   const [results, setResults] = useState<GachaPullResult[] | null>(null);
@@ -205,6 +208,21 @@ export function ArmoryGachaView({
           </span>
         </button>
       </div>
+
+
+      {MONETIZATION_ENABLED && onWatchAdForCrystals && (
+        <button
+          type="button"
+          disabled={hasResultOverlay}
+          onClick={onWatchAdForCrystals}
+          className="comic-btn-hazard w-full py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+        >
+          <CrystalIcon className="w-4 h-4" />
+          <span className="text-sm font-extrabold">
+            {copy.monetization.freeCrystalsBtn.replace('{n}', String(REWARDED_CRYSTALS))}
+          </span>
+        </button>
+      )}
 
       {notice && (
         <div className="comic-panel rounded-xl p-3 flex items-center justify-between gap-2 text-xs">

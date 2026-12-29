@@ -17,6 +17,9 @@
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
+		AA2000022C00000100000001 /* AdsPlugin.m in Sources */ = {isa = PBXBuildFile; fileRef = AA1000022C00000100000001 /* AdsPlugin.m */; };
+		AA2000042C00000100000001 /* AdsBootstrap.m in Sources */ = {isa = PBXBuildFile; fileRef = AA1000042C00000100000001 /* AdsBootstrap.m */; };
+		AA2000062C00000100000001 /* nobody_config.json in Resources */ = {isa = PBXBuildFile; fileRef = AA1000062C00000100000001 /* nobody_config.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,6 +34,12 @@
 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		AA1000012C00000100000001 /* AdsPlugin.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AdsPlugin.h; sourceTree = "<group>"; };
+		AA1000022C00000100000001 /* AdsPlugin.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AdsPlugin.m; sourceTree = "<group>"; };
+		AA1000032C00000100000001 /* AdsBootstrap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AdsBootstrap.h; sourceTree = "<group>"; };
+		AA1000042C00000100000001 /* AdsBootstrap.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AdsBootstrap.m; sourceTree = "<group>"; };
+		AA1000052C00000100000001 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = App-Bridging-Header.h; sourceTree = "<group>"; };
+		AA1000062C00000100000001 /* nobody_config.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = nobody_config.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -74,6 +83,12 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				AA1000012C00000100000001 /* AdsPlugin.h */,
+				AA1000022C00000100000001 /* AdsPlugin.m */,
+				AA1000032C00000100000001 /* AdsBootstrap.h */,
+				AA1000042C00000100000001 /* AdsBootstrap.m */,
+				AA1000052C00000100000001 /* App-Bridging-Header.h */,
+				AA1000062C00000100000001 /* nobody_config.json */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -148,6 +163,7 @@
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				AA2000062C00000100000001 /* nobody_config.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -162,6 +178,8 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
+				AA2000022C00000100000001 /* AdsPlugin.m in Sources */,
+				AA2000042C00000100000001 /* AdsBootstrap.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -305,6 +323,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.oneaddtwo.ironhex;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -327,6 +346,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.oneaddtwo.ironhex;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
