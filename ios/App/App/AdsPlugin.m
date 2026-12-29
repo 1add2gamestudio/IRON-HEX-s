@@ -139,24 +139,8 @@ static const NSTimeInterval kAdsShowTimeout = 120.0;   // interstitial / rewarde
     });
 }
 
-- (void)armTimeoutForBuyCall:(CAPPluginCall *)call {
-    __weak __typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kAdsPurchaseTimeout * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        if (weakSelf.pendingBuyCall == call) {
-            [weakSelf resolveBuySuccess:NO error:@"purchase_timeout"];
-        }
-    });
-}
 
-- (void)armTimeoutForRestoreCall:(CAPPluginCall *)call {
-    __weak __typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kAdsPurchaseTimeout * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        if (weakSelf.pendingRestoreCall == call) {
-            [weakSelf resolveRestoreSuccess:NO productIds:@[] error:@"restore_timeout"];
-        }
-    });
-}
+
+
 
 @end
