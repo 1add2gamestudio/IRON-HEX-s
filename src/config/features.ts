@@ -1,6 +1,6 @@
 /**
  * Global release feature flags.
- * Ads release (NbSDK, iOS): rewarded + interstitial only.
+ * Ads release (NbSDK, iOS): rewarded only, no interstitials.
  * Remove-ads IAP is shelved behind REMOVE_ADS_IAP_ENABLED (no entry points
  * are rendered while it is false); crystal IAP packs stay disabled too.
  */

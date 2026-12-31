@@ -1097,7 +1097,6 @@ test('Release polish: scarce 2-3 gold mines per side across all 20 stages and fr
   const save = createDefaultSave();
   save.totalMatches = 4;
   assert.equal(monetizationService.applySimulatedPurchase(save, 'starter_foundry_pack'), null);
-  assert.equal(monetizationService.shouldShowInterstitial(save, 5), false);
   assert.equal(getRedDotCounts(save).shop, false);
 
   // Lucky wheel: daily free spin works, ad extra spin is blocked

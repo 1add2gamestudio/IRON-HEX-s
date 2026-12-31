@@ -26,17 +26,14 @@ import { getGameCopy } from './i18n';
 import { audioEngine } from './platform/audio';
 import { hapticsEngine } from './platform/haptics';
 import { spriteAtlas, type UiSkinUrls } from './render/spriteAtlas';
-import { monetizationService } from './services/monetization';
 import {
+  doubleRewardRemainingToday,
   REWARDED_CRYSTALS,
+  recordDoubleRewardClaim,
   recordRewardedCrystalsClaim,
   rewardedCrystalsRemainingToday,
 } from './services/adService';
-import {
-  isNativeAdsAvailable,
-  showNativeInterstitial,
-  showNativeRewarded,
-} from './services/adsBridge';
+import { isNativeAdsAvailable, showNativeRewarded } from './services/adsBridge';
 import { loadSave, persistSave } from './services/storage';
 import type { SaveData } from './types/game';
 
@@ -170,27 +167,6 @@ export default function App() {
     });
   };
 
-  const runInterstitialAd = (onDone: () => void) => {
-    if (!FEATURES.ENABLE_ADS || adBusy || !isNativeAdsAvailable()) {
-      if (!isNativeAdsAvailable() && FEATURES.ENABLE_ADS) {
-        setPendingAd(() => () => {
-          setPendingAd(null);
-          onDone();
-        });
-      } else {
-        onDone();
-      }
-      return;
-    }
-    setAdBusy(true);
-    void showNativeInterstitial().then(() => {
-      setAdBusy(false);
-      onDone();
-    });
-  };
-
-
-
   const actions = useGameActions({
     save,
     setSave,
@@ -225,7 +201,6 @@ export default function App() {
 
   const handleExitBattle = (action: 'lobby' | 'next' | 'retry') => {
     const currentStageId = activeBattle?.stageId ?? activeStage.id;
-    const showInterstitial = monetizationService.shouldShowInterstitial(save, currentStageId);
     const finishExit = () => {
       setBonusStartGold(0);
       if (action === 'lobby') {
@@ -238,8 +213,7 @@ export default function App() {
         startBattleSession(currentStageId, 0, false);
       }
     };
-    if (showInterstitial && action === 'lobby') runInterstitialAd(finishExit);
-    else finishExit();
+    finishExit();
   };
 
   const shouldRunTutorial = !save.tutorialCompleted && !save.tutorialSkipped && activeStage.id === 1;
@@ -262,12 +236,21 @@ export default function App() {
               actions.updateSave((s) => ({ ...s, tutorialCompleted: true, tutorialSkipped: true }))
             }
             onBattleFinished={actions.settleBattle}
-            onDoubleCoinsAd={(bonusCoins, onComplete) =>
+            onDoubleRewardAd={(bonus, onComplete) => {
+              if (doubleRewardRemainingToday() <= 0) {
+                flashToast(copy.monetization.doubleRewardDailyCap);
+                return;
+              }
               runSimulatedAd(() => {
-                actions.updateSave((s) => ({ ...s, coins: s.coins + bonusCoins }));
+                recordDoubleRewardClaim();
+                actions.updateSave((s) => ({
+                  ...s,
+                  coins: s.coins + bonus.coins,
+                  crystals: s.crystals + bonus.crystals,
+                }));
                 onComplete();
-              })
-            }
+              });
+            }}
             onExit={handleExitBattle}
           />
         ) : (
@@ -463,8 +446,7 @@ export default function App() {
             onClaimTask={actions.claimTask}
             onClaimAllTasks={actions.claimAllTasks}
             onOpenChest={actions.openChest}
-            onChestSpeedUpAd={actions.chestSpeedUpAd}
-            onChestSpeedUpCrystals={actions.chestSpeedUpCrystals}
+            onOpenChestAd={actions.openChestAd}
             onSpinWheel={actions.spinWheel}
             onClaimAchievement={actions.claimAchievement}
             onClaimAllAchievements={actions.claimAllAchievements}

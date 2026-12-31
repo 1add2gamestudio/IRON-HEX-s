@@ -72,7 +72,7 @@ export interface GameCopy {
       core: string;
       upgrade: string;
     };
-    doubleCoinsAd: string;
+    doubleRewardAd: string;
     doubledTag: string;
     nextStage: string;
     retry: string;
@@ -201,10 +201,9 @@ export interface GameCopy {
     dayPrefix: string;
     checkInHint: string;
     chestReady: string;
-    chestCountdown: string;
-    speedUpAd: string;
-    speedUpCrystals: string;
-    openChest: string;
+    chestDone: string;
+    openChestFree: string;
+    openChestAd: string;
     wheelSpinFree: string;
     wheelSpinAd: string;
     wheelSpinning: string;
@@ -252,6 +251,7 @@ export interface GameCopy {
     purchaseDone: string;
     freeCrystalsBtn: string;
     freeCrystalsDailyCap: string;
+    doubleRewardDailyCap: string;
     adLoading: string;
     adUnavailable: string;
   };
@@ -369,7 +369,7 @@ export const en: GameCopy = {
       core: 'Tip: Place Sentry Turrets beside your Core and upgrade Core Reactor HP in Squad.',
       upgrade: 'Tip: Upgrade Core & Squad units in Citadel, or smash the Enemy Core directly!',
     },
-    doubleCoinsAd: '2x Coins (Ad)',
+    doubleRewardAd: 'Watch Ad · 2x Rewards',
     doubledTag: '2x Claimed',
     nextStage: 'Next Stage',
     retry: 'Try Again',
@@ -525,7 +525,7 @@ export const en: GameCopy = {
       },
       prod_no_ads: {
         name: 'Remove All Ads (Permanent)',
-        desc: 'Permanently disables all interstitial ads + 180 Crystals',
+        desc: 'Permanently disables all ads + 180 Crystals',
       },
       prod_monthly: {
         name: 'Foundry Monthly Pass',
@@ -547,11 +547,10 @@ export const en: GameCopy = {
     done: 'Claimed',
     dayPrefix: 'Day',
     checkInHint: 'Rolling 7-day supply — missed days never reset your streak.',
-    chestReady: 'Supply Chest Ready!',
-    chestCountdown: 'Opens in',
-    speedUpAd: 'Open (Ad)',
-    speedUpCrystals: 'Open Now',
-    openChest: 'Open Chest',
+    chestReady: 'Free once + ad once, daily!',
+    chestDone: 'Back Tomorrow',
+    openChestFree: 'Open Free',
+    openChestAd: 'Open (Ad)',
     wheelSpinFree: 'Free Spin',
     wheelSpinAd: 'Ad Spin',
     wheelSpinning: 'Spinning...',
@@ -632,6 +631,7 @@ export const en: GameCopy = {
     purchaseDone: 'Items added to your local Citadel.',
     freeCrystalsBtn: 'Watch ad · +{n} Crystals',
     freeCrystalsDailyCap: 'Daily free crystals claimed. Come back tomorrow!',
+    doubleRewardDailyCap: 'Daily 2x rewards used up (5/5). Come back tomorrow!',
     adLoading: 'Loading ad…',
     adUnavailable: 'Ad unavailable right now. Try again later.',
   },

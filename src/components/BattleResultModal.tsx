@@ -9,6 +9,7 @@ import type { GameCopy } from '../i18n/en';
 import { audioEngine } from '../platform/audio';
 import { hapticsEngine } from '../platform/haptics';
 import type { BattleCgTier, BattleSnapshot, StageDef } from '../types/game';
+import { doubleRewardRemainingToday } from '../services/adService';
 import { CoinIcon, CrystalIcon } from './ComicIcons';
 
 export interface BattleSettlement {
@@ -28,7 +29,7 @@ interface BattleResultModalProps {
   currentCrystals?: number;
   doubled: boolean;
   lockToLobbyGuide?: boolean;
-  onDoubleCoins: () => void;
+  onDoubleReward: () => void;
   onExit: (action: 'lobby' | 'next' | 'retry') => void;
 }
 
@@ -40,7 +41,7 @@ export function BattleResultModal({
   currentCrystals,
   doubled,
   lockToLobbyGuide = false,
-  onDoubleCoins,
+  onDoubleReward,
   onExit,
 }: BattleResultModalProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -186,7 +187,7 @@ export function BattleResultModal({
             </span>
             {result.crystalsEarned > 0 && (
               <span className="flex items-center gap-1 font-extrabold text-cyan-300 text-sm">
-                <CrystalIcon className="w-4 h-4" />+{result.crystalsEarned}
+                <CrystalIcon className="w-4 h-4" />+{doubled ? result.crystalsEarned * 2 : result.crystalsEarned}
               </span>
             )}
             <span className="font-mono font-bold text-emerald-300 text-xs">
@@ -211,17 +212,31 @@ export function BattleResultModal({
           )}
         </div>
 
-        {/* Optional Voluntary 2x Coins Ad Button */}
-        {FEATURES.ENABLE_ADS && !lockToLobbyGuide && !doubled && result.coinsEarned > 0 && (
+        {/* Optional Voluntary 2x Rewards Ad Button (once per battle) */}
+        {FEATURES.ENABLE_ADS &&
+          !lockToLobbyGuide &&
+          !doubled &&
+          (result.coinsEarned > 0 || result.crystalsEarned > 0) &&
+          doubleRewardRemainingToday() <= 0 && (
+            <div className="comic-btn-locked w-full py-2.5 text-xs font-extrabold text-slate-300 text-center">
+              {copy.monetization.doubleRewardDailyCap}
+            </div>
+          )}
+        {FEATURES.ENABLE_ADS &&
+          !lockToLobbyGuide &&
+          !doubled &&
+          (result.coinsEarned > 0 || result.crystalsEarned > 0) &&
+          doubleRewardRemainingToday() > 0 && (
           <button
             type="button"
             onClick={() => {
               audioEngine.play('click');
-              onDoubleCoins();
+              onDoubleReward();
             }}
             className="comic-btn-steel w-full py-2.5 text-xs font-extrabold text-amber-200 cursor-pointer"
           >
-            {copy.battle.doubleCoinsAd} (+{result.coinsEarned})
+            {copy.battle.doubleRewardAd} (+{result.coinsEarned}
+            {result.crystalsEarned > 0 ? ` / +${result.crystalsEarned} ◆` : ''})
           </button>
         )}
 

@@ -56,7 +56,9 @@ export function createDefaultSave(now = Date.now()): SaveData {
     claimedRankMilestones: [],
     checkInDay: 0,
     lastCheckInDate: null,
-    dailyChestReadyAt: now, // First chest ready immediately!
+    dailyChestReadyAt: now, // legacy, unused
+    dailyChestDate: null,
+    dailyChestAdDate: null,
     dailyWheelDate: null,
     dailyWheelAdUsedDate: null,
     purchasedStarterPack: false,

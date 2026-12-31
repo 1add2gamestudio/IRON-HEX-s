@@ -22,7 +22,7 @@ interface BattleScreenProps {
   enableTutorial: boolean;
   onTutorialDone: () => void;
   onBattleFinished: (snap: BattleSnapshot) => BattleSettlement;
-  onDoubleCoinsAd: (bonusCoins: number, onComplete: () => void) => void;
+  onDoubleRewardAd: (bonus: { coins: number; crystals: number }, onComplete: () => void) => void;
   onExit: (action: 'lobby' | 'next' | 'retry') => void;
 }
 
@@ -41,7 +41,7 @@ export function BattleScreen({
   enableTutorial,
   onTutorialDone,
   onBattleFinished,
-  onDoubleCoinsAd,
+  onDoubleRewardAd,
   onExit,
 }: BattleScreenProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -499,8 +499,11 @@ export function BattleScreen({
           currentCrystals={save.crystals}
           doubled={doubled}
           lockToLobbyGuide={stage.id === 1 && getActiveMetaGuideStep(save) !== null}
-          onDoubleCoins={() => {
-            onDoubleCoinsAd(result.coinsEarned, () => setDoubled(true));
+          onDoubleReward={() => {
+            onDoubleRewardAd(
+              { coins: result.coinsEarned, crystals: result.crystalsEarned },
+              () => setDoubled(true)
+            );
           }}
           onExit={onExit}
         />

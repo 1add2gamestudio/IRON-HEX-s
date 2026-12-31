@@ -33,8 +33,7 @@ interface RetentionModalProps {
   onClaimTask: (id: string) => void;
   onClaimAllTasks: () => void;
   onOpenChest: () => void;
-  onChestSpeedUpAd: () => void;
-  onChestSpeedUpCrystals: () => void;
+  onOpenChestAd: () => void;
   onSpinWheel: (useAd: boolean, onRolled: (roll: WheelRollResult) => void) => void;
   onClaimAchievement: (id: string) => void;
   onClaimAllAchievements: () => void;
@@ -79,8 +78,8 @@ export function RetentionModal(props: RetentionModalProps) {
   void tick;
   const now = Date.now();
   const today = todayStamp(now);
-  const chestReady = now >= save.dailyChestReadyAt;
-  const chestRemMin = Math.max(1, Math.ceil((save.dailyChestReadyAt - now) / 60000));
+  const chestFreeReady = save.dailyChestDate !== today;
+  const chestAdReady = FEATURES.ENABLE_ADS && save.dailyChestAdDate !== today;
   const checkInReady = canCheckInToday(save, now);
   const freeSpinReady = save.dailyWheelDate !== today;
   const adSpinReady = FEATURES.ENABLE_ADS && save.dailyWheelAdUsedDate !== today;
@@ -214,11 +213,10 @@ export function RetentionModal(props: RetentionModalProps) {
             <ChestPanel
               save={save}
               copy={copy}
-              chestReady={chestReady}
-              chestRemMin={chestRemMin}
+              chestFreeReady={chestFreeReady}
+              chestAdReady={chestAdReady}
               onOpenChest={props.onOpenChest}
-              onChestSpeedUpAd={props.onChestSpeedUpAd}
-              onChestSpeedUpCrystals={props.onChestSpeedUpCrystals}
+              onOpenChestAd={props.onOpenChestAd}
             />
           )}
           {activeTab === 'wheel' && (

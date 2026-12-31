@@ -149,8 +149,6 @@ export const CHECK_IN_REWARDS: RewardGrant[] = [
   { crystals: 120 },
 ];
 
-export const DAILY_CHEST_COOLDOWN_MS = 4 * 60 * 60 * 1000;
-export const DAILY_CHEST_SPEEDUP_CRYSTALS = 40;
 export const DAILY_CHEST_REWARD: RewardGrant = {
   coins: 180,
   crystals: 20,

@@ -2,7 +2,6 @@ import { FEATURES } from '../config/features';
 import {
   CHECK_IN_REWARDS,
   DAILY_CHEST_REWARD,
-  DAILY_CHEST_SPEEDUP_CRYSTALS,
   NEWBIE_TASKS,
   STARTER_GIFT,
 } from '../data/rewards';
@@ -309,31 +308,27 @@ export function TasksPanel({
 }
 
 export function ChestPanel({
-  save,
   copy,
-  chestReady,
-  chestRemMin,
+  chestFreeReady,
+  chestAdReady,
   onOpenChest,
-  onChestSpeedUpAd,
-  onChestSpeedUpCrystals,
+  onOpenChestAd,
 }: {
   save: SaveData;
   copy: GameCopy;
-  chestReady: boolean;
-  chestRemMin: number;
+  chestFreeReady: boolean;
+  chestAdReady: boolean;
   onOpenChest: () => void;
-  onChestSpeedUpAd: () => void;
-  onChestSpeedUpCrystals: () => void;
+  onOpenChestAd: () => void;
 }) {
-  const canCrystalSpeedUp = save.crystals >= DAILY_CHEST_SPEEDUP_CRYSTALS;
+  const anyReady = chestFreeReady || chestAdReady;
   return (
     <div className="space-y-3 text-center">
-      {/* Heavy Forged Header Plaque */}
       <div className="comic-panel-brass px-3.5 py-3 flex items-center justify-center gap-3">
         <div
           className="game-gauge w-12 h-12 flex items-center justify-center shrink-0"
           style={
-            chestReady
+            anyReady
               ? { boxShadow: '0 0 16px rgba(250, 208, 44, 0.38)' }
               : undefined
           }
@@ -345,64 +340,47 @@ export function ChestPanel({
             {copy.lobby.chest}
           </div>
           <div className="text-xs font-mono font-bold text-slate-200 mt-0.5 tabular-nums">
-            {chestReady ? copy.retention.chestReady : `${copy.retention.chestCountdown} ${chestRemMin}m`}
+            {anyReady ? copy.retention.chestReady : copy.retention.chestDone}
           </div>
         </div>
       </div>
 
-      {/* Lighter Recessed Reward Content Box */}
       <div className="game-gauge px-4 py-3 flex flex-col items-center gap-1.5">
         <RewardInline reward={DAILY_CHEST_REWARD} />
       </div>
 
-      {chestReady ? (
+      <div className={FEATURES.ENABLE_ADS ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1'}>
         <button
           type="button"
+          disabled={!chestFreeReady}
           onClick={() => {
             audioEngine.play('victory');
             hapticsEngine.trigger('success');
             onOpenChest();
           }}
-          className="comic-btn-hazard w-full px-4 py-3 font-extrabold text-sm cursor-pointer"
+          className={`py-2.5 px-3.5 text-xs font-black whitespace-nowrap ${
+            chestFreeReady ? 'comic-btn-hazard cursor-pointer' : 'comic-btn-locked cursor-not-allowed'
+          }`}
         >
-          {copy.retention.openChest}
+          {chestFreeReady ? copy.retention.openChestFree : copy.retention.chestDone}
         </button>
-      ) : (
-        <div className={FEATURES.ENABLE_ADS ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1'}>
-          {FEATURES.ENABLE_ADS && (
-            <button
-              type="button"
-              onClick={() => {
-                audioEngine.play('click');
-                hapticsEngine.trigger('light');
-                onChestSpeedUpAd();
-              }}
-              className="comic-btn-hazard py-2.5 px-3.5 text-xs font-black whitespace-nowrap cursor-pointer"
-            >
-              {copy.retention.speedUpAd}
-            </button>
-          )}
+        {FEATURES.ENABLE_ADS && (
           <button
             type="button"
-            disabled={!canCrystalSpeedUp}
+            disabled={!chestAdReady}
             onClick={() => {
-              audioEngine.play('victory');
-              hapticsEngine.trigger('success');
-              onChestSpeedUpCrystals();
+              audioEngine.play('click');
+              hapticsEngine.trigger('light');
+              onOpenChestAd();
             }}
-            className={`py-2.5 px-2 text-xs font-black flex items-center justify-center gap-1 ${
-              canCrystalSpeedUp
-                ? 'comic-btn-steel cursor-pointer'
-                : 'comic-btn-locked cursor-not-allowed'
+            className={`py-2.5 px-3.5 text-xs font-black whitespace-nowrap ${
+              chestAdReady ? 'comic-btn-hazard cursor-pointer' : 'comic-btn-locked cursor-not-allowed'
             }`}
           >
-            <span className="relative z-10 flex items-center gap-1">
-              <CrystalIcon className="w-3.5 h-3.5" />
-              {DAILY_CHEST_SPEEDUP_CRYSTALS} · {copy.retention.speedUpCrystals}
-            </span>
+            {chestAdReady ? copy.retention.openChestAd : copy.retention.chestDone}
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

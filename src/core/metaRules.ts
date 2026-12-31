@@ -3,7 +3,6 @@ import {
   ACHIEVEMENTS,
   CHECK_IN_REWARDS,
   CODEX_MILESTONES,
-  DAILY_CHEST_COOLDOWN_MS,
   DAILY_CHEST_REWARD,
   LEVEL_MILESTONES,
   NEWBIE_TASKS,
@@ -187,9 +186,9 @@ export function settleBattleResult(
   next.totalMinesBuilt += snap.minesBuilt;
 
   const monthlyBoost = next.monthlyPassExpiresAt > now ? 1.15 : 1.0;
-  const coinsEarned = Math.round((won ? stage.rewardCoins : Math.round(stage.rewardCoins * 0.35)) * monthlyBoost);
+  const coinsEarned = won ? Math.round(stage.rewardCoins * monthlyBoost) : 0; // defeat: no reward (owner decision 2026-12-31)
   let crystalsEarned = 0;
-  const xpEarned = won ? stage.rewardXp : Math.round(stage.rewardXp * 0.4);
+  const xpEarned = won ? stage.rewardXp : 0;
   // 1 battle victory = +1 trophy; defeat does not deduct trophies
   const trophiesDelta = won ? 1 : 0;
 
@@ -241,9 +240,14 @@ export function claimCheckIn(save: SaveData, now = Date.now()): SaveData | null 
   return next;
 }
 
-export function openDailyChest(save: SaveData, now = Date.now()): SaveData {
+export function openDailyChest(save: SaveData, useAd: boolean, now = Date.now()): SaveData | null {
+  const today = todayStamp(now);
+  if (useAd && !FEATURES.ENABLE_ADS) return null;
+  if (!useAd && save.dailyChestDate === today) return null;
+  if (useAd && save.dailyChestAdDate === today) return null;
   const next = applyRewardGrant(save, DAILY_CHEST_REWARD);
-  next.dailyChestReadyAt = now + DAILY_CHEST_COOLDOWN_MS;
+  if (useAd) next.dailyChestAdDate = today;
+  else next.dailyChestDate = today;
   return next;
 }
 
@@ -350,7 +354,7 @@ export function getRedDotCounts(save: SaveData, now = Date.now()): {
   return {
     checkIn: canCheckInToday(save, now),
     tasks,
-    chest: now >= save.dailyChestReadyAt,
+    chest: save.dailyChestDate !== today || (FEATURES.ENABLE_ADS && save.dailyChestAdDate !== today),
     wheel: save.dailyWheelDate !== today,
     achievements,
     milestones: rankReady + levelReady,

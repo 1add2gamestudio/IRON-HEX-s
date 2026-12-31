@@ -295,7 +295,9 @@ export interface SaveData {
   claimedRankMilestones: number[];
   checkInDay: number; // 0..7
   lastCheckInDate: string | null;
-  dailyChestReadyAt: number;
+  dailyChestReadyAt: number; // legacy, unused
+  dailyChestDate: string | null;
+  dailyChestAdDate: string | null;
   dailyWheelDate: string | null;
   dailyWheelAdUsedDate: string | null;
   purchasedStarterPack: boolean;

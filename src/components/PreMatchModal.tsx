@@ -58,7 +58,7 @@ export function PreMatchModal({
 }: PreMatchModalProps) {
   const maxSlots = RARITY_SLOTS.length;
   const unlockedUnits = UNIT_LIST.filter((u) => save.units[u.id]?.unlocked);
-  const showLossCrate = FEATURES.ENABLE_ADS && save.consecutiveLosses >= 2;
+  const showLossCrate = FEATURES.ENABLE_ADS;
   const isFirstClear = stage.id > save.highestClearedStage;
 
   return (

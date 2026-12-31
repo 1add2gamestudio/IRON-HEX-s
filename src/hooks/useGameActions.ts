@@ -22,7 +22,6 @@ import {
   CHECK_IN_REWARDS,
   CODEX_MILESTONES,
   DAILY_CHEST_REWARD,
-  DAILY_CHEST_SPEEDUP_CRYSTALS,
   LEVEL_MILESTONES,
   NEWBIE_TASKS,
   RANKS,
@@ -255,13 +254,14 @@ export function useGameActions({
     },
 
     openChest: () => {
-      const now = Date.now();
-      if (now < save.dailyChestReadyAt) return;
+      if (save.dailyChestDate === todayStamp()) return;
+      let granted = false;
       updateSave((s) => {
-        const t = Date.now();
-        if (t < s.dailyChestReadyAt) return s;
-        return openDailyChest(s, t);
+        const next = openDailyChest(s, false);
+        granted = next !== null;
+        return next ?? s;
       });
+      if (!granted) return;
       emitReward(
         copy.rewardPopup.sources.chest,
         DAILY_CHEST_REWARD.coins ?? 0,
@@ -269,29 +269,25 @@ export function useGameActions({
       );
     },
 
-    chestSpeedUpAd: () =>
+    openChestAd: () => {
+      if (save.dailyChestAdDate === todayStamp()) return;
       runSimulatedAd(() => {
-        updateSave((s) => openDailyChest(s));
+        // Guard inside the updater against the latest save: the ad
+        // callback can fire after state moved on, and a repeat claim
+        // must neither grant nor show the reward popup again.
+        let granted = false;
+        updateSave((s) => {
+          const next = openDailyChest(s, true);
+          granted = next !== null;
+          return next ?? s;
+        });
+        if (!granted) return;
         emitReward(
           copy.rewardPopup.sources.chest,
           DAILY_CHEST_REWARD.coins ?? 0,
           DAILY_CHEST_REWARD.crystals ?? 0
         );
-      }),
-
-    chestSpeedUpCrystals: () => {
-      if (save.crystals < DAILY_CHEST_SPEEDUP_CRYSTALS) return;
-      updateSave((s) => {
-        if (s.crystals < DAILY_CHEST_SPEEDUP_CRYSTALS) return s;
-        const next = openDailyChest(s);
-        next.crystals -= DAILY_CHEST_SPEEDUP_CRYSTALS;
-        return next;
       });
-      emitReward(
-        copy.rewardPopup.sources.chest,
-        DAILY_CHEST_REWARD.coins ?? 0,
-        DAILY_CHEST_REWARD.crystals ?? 0
-      );
     },
 
     spinWheel: (

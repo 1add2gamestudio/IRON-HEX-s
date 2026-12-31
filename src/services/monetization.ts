@@ -1,5 +1,4 @@
 import { FEATURES } from '../config/features';
-import { shouldShowLobbyInterstitial } from './adService';
 import { applyRewardGrant } from '../core/metaRules';
 import { SHOP_PRODUCTS, type ShopProductDef } from '../data/shop';
 import type { SaveData } from '../types/game';
@@ -10,10 +9,8 @@ export type RewardedAdPlacement =
   | 'wheel_extra_spin'
   | 'loss_supply_crate';
 
-export type InterstitialPlacement = 'post_victory' | 'post_defeat';
 
 export interface MonetizationService {
-  shouldShowInterstitial: (save: SaveData, stageId: number) => boolean;
   applySimulatedPurchase: (save: SaveData, productId: string, now?: number) => SaveData | null;
   getProduct: (productId: string) => ShopProductDef | undefined;
 }
@@ -21,10 +18,6 @@ export interface MonetizationService {
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const monetizationService: MonetizationService = {
-  shouldShowInterstitial(save: SaveData, stageId: number): boolean {
-    return shouldShowLobbyInterstitial(save, stageId);
-  },
-
   getProduct(productId: string): ShopProductDef | undefined {
     return SHOP_PRODUCTS.find((p) => p.id === productId);
   },
