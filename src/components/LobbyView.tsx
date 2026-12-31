@@ -187,20 +187,20 @@ export function LobbyView({
             hapticsEngine.trigger('medium');
             onOpenPreMatch();
           }}
-          className="group relative w-[256px] h-[78px] px-7 flex flex-col items-center justify-center cursor-pointer iron-plate-shadow transition-transform duration-100 hover:brightness-110 active:translate-y-1 active:brightness-95"
+          className="group relative w-[176px] h-[104px] px-4 flex flex-col items-center justify-center cursor-pointer iron-plate-shadow transition-transform duration-100 hover:brightness-110 active:translate-y-1 active:brightness-95"
         >
           {skins.deployPlate ? (
             <img
               src={skins.deployPlate}
               alt=""
               aria-hidden="true"
-              className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none"
+              className="absolute inset-0 w-full h-full object-fill pointer-events-none select-none"
             />
           ) : (
             <div className="absolute inset-2 comic-btn-hazard" />
           )}
 
-          <span className="relative z-10 max-w-[184px] truncate font-display font-black text-[25px] tracking-[0.1em] leading-none uppercase text-[#1A0D03] drop-shadow-[0_1.5px_0_rgba(255,235,170,0.85)]">
+          <span className="relative z-10 max-w-[144px] truncate font-display font-black text-[22px] tracking-[0.1em] leading-none uppercase text-[#1A0D03] drop-shadow-[0_1.5px_0_rgba(255,235,170,0.85)]">
             {copy.lobby.deployBtn}
           </span>
           <span className="relative z-10 mt-0.5 max-w-[178px] truncate text-[9px] font-extrabold tracking-wide text-[#2E1605] drop-shadow-[0_1px_0_rgba(255,232,160,0.65)]">

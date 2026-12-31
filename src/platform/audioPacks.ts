@@ -112,21 +112,21 @@ function scheduleFoundryAnthemStep(
 
   if (isLobby) {
     if (beatStep === 0) {
-      playWarmStrings(sc, dest, root, time, stepDur * 15, 0.13, 0.42);
+      playWarmStrings(sc, dest, root, time, stepDur * 15, 0.24, 0.42);
       playWarmStrings(sc, dest, chord[0], time, stepDur * 15, 0.068, 0.46);
       playWarmStrings(sc, dest, chord[2], time, stepDur * 15, 0.062, 0.46);
     }
     if (beatStep % 2 === 0) {
       const idx = HARP_PATTERN[(beatStep / 2) % HARP_PATTERN.length];
       const harpNote = chord[idx] + (beatStep >= 8 ? 12 : 0);
-      playHarpPluck(sc, dest, harpNote, time, stepDur * 3.8, beatStep === 0 ? 0.085 : 0.058, 0.48);
+      playHarpPluck(sc, dest, harpNote, time, stepDur * 3.8, beatStep === 0 ? 0.16 : 0.11, 0.48);
     }
     if (beatStep === 0 && bar % 2 === 0) {
       playWarTimpani(sc, dest, root, time, 0.13, 0.55);
     }
     const mel = FOUNDRY_HORN_MELODY[bar][beatStep];
     if (mel !== null && (bar % 2 === 0 || beatStep === 0 || beatStep === 8)) {
-      playFrenchHorn(sc, dest, mel, time, stepDur * 5.2, 0.088, 0.78, 0.48);
+      playFrenchHorn(sc, dest, mel, time, stepDur * 5.2, 0.17, 0.78, 0.48);
     }
     return;
   }

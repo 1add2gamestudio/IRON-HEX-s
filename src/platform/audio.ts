@@ -49,7 +49,7 @@ class AudioEngine {
 
   private muted = false;
   private sfxVolume = 0.65;
-  private bgmVolume = 0.4;
+  private bgmVolume = 0.85;
   private scene: AudioScene = 'lobby';
   private pausedDuck = false;
   private stingerDuckUntil = 0;
@@ -414,6 +414,10 @@ class AudioEngine {
   }
 
   public unlock(): void {
+    try {
+      const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (s && s.type !== 'playback') s.type = 'playback';
+    } catch { /* unsupported */ }
     this.hasUnlockedOnce = true;
     this.autoRebuildAttempted = false;
     this.bindLifecycleHandlers();
@@ -502,6 +506,7 @@ class AudioEngine {
     if (!ctx) return;
 
     if (ctx.state !== 'running') {
+      if (this.hasUnlockedOnce) { void ctx.resume().catch(() => {}); }
       if (this.needsRecovery) {
         this.attemptResume(false);
       }

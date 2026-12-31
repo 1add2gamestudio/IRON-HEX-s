@@ -96,6 +96,7 @@ export class BattleCanvasController {
   private dragged = false;
   private pinchStartDist = 0;
   private pinchStartScale = 34;
+  private tutorialPanOverrideKey: string | null = null;
 
   // Turret range inspection on tap
   private inspectedTurretKey: string | null = null;
@@ -277,16 +278,16 @@ export class BattleCanvasController {
     const midX = (this.worldMinX + this.worldMaxX) * 0.5;
     const midY = (this.worldMinY + this.worldMaxY) * 0.5;
 
-    const minFx = this.worldMinX - 1.1 + halfVisWx;
-    const maxFx = this.worldMaxX + 1.1 - halfVisWx;
+    const minFx = this.worldMinX - 3.0 + halfVisWx;
+    const maxFx = this.worldMaxX + 3.0 - halfVisWx;
     if (minFx > maxFx) {
       this.camFocusX = midX;
     } else {
       this.camFocusX = Math.max(minFx, Math.min(maxFx, this.camFocusX));
     }
 
-    const minFy = this.worldMinY - 1.4 + halfVisWy;
-    const maxFy = this.worldMaxY + 1.6 - halfVisWy;
+    const minFy = this.worldMinY - 4.5 + halfVisWy;
+    const maxFy = this.worldMaxY + 4.0 - halfVisWy;
     if (minFy > maxFy) {
       this.camFocusY = midY;
     } else {
@@ -338,7 +339,7 @@ export class BattleCanvasController {
       }
 
       // Strict auto-focus & tactical zoom lock on tutorial target tile while Stage 1 guide step is active
-      if (this.engine.isTutorialLocked() && this.engine.tutorial.targetTileKey) {
+      if (this.engine.isTutorialLocked() && this.engine.tutorial.targetTileKey && this.tutorialPanOverrideKey !== this.engine.tutorial.targetTileKey && this.dragPointerId === null) {
         const tutTile = this.engine.tiles.get(this.engine.tutorial.targetTileKey);
         if (tutTile) {
           this.setOverviewModeState(false);
@@ -546,7 +547,7 @@ export class BattleCanvasController {
       this.dragged = false;
       this.velX = 0;
       this.velY = 0;
-    } else if (this.activePointers.size === 2 && !this.engine.isTutorialLocked()) {
+    } else if (this.activePointers.size === 2) {
       const pts = [...this.activePointers.values()];
       this.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
       this.pinchStartScale = this.camScale;
@@ -557,11 +558,6 @@ export class BattleCanvasController {
   private handlePointerMove = (e: PointerEvent): void => {
     if (!this.activePointers.has(e.pointerId)) return;
     this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    // Disable camera panning & pinch-zooming completely during mandatory tutorial steps
-    if (this.engine.isTutorialLocked()) {
-      return;
-    }
 
     if (this.activePointers.size === 2) {
       const pts = [...this.activePointers.values()];
@@ -581,6 +577,9 @@ export class BattleCanvasController {
       this.dragged = true;
     }
     if (this.dragged) {
+      if (this.engine.isTutorialLocked()) {
+        this.tutorialPanOverrideKey = this.engine.tutorial.targetTileKey;
+      }
       const dx = e.clientX - this.lastDragX;
       const dy = e.clientY - this.lastDragY;
       this.camFocusX -= dx / this.camScale;

@@ -19,6 +19,10 @@ import { getMineYield } from './economy';
 import { findNearestTileKey, findNextHexOnPath } from './hexMath';
 
 const MAX_UNITS_PER_OWNER = 16;
+/** Global march/chase speed multiplier (playtest: units felt too slow crossing the board). */
+const UNIT_SPEED_MULT = 1.5;
+/** Sight/aggro radius: engage nearest foe inside this, chase directly; beyond it, march on. */
+const UNIT_AGGRO_RADIUS = 2.6;
 const MAX_PROJECTILES = 72;
 
 const RARITY_SPAWN_PRIORITY: Record<'common' | 'rare' | 'epic' | 'legendary', number> = {
@@ -355,9 +359,36 @@ export function stepUnits(ctx: BattleSimContext, dt: number): void {
     }
 
     const opposingBuildings = u.owner === 'player' ? ctx.enemyBuildings : ctx.playerBuildings;
+    const attackRange = def.range + 0.12;
     const enemyUnit = def.targetsBuildingsOnly
       ? null
-      : findNearestEnemyUnit(units, u.x, u.y, u.owner, def.range + 0.12);
+      : findNearestEnemyUnit(units, u.x, u.y, u.owner, Math.max(attackRange, UNIT_AGGRO_RADIUS));
+
+    if (enemyUnit && Math.hypot(enemyUnit.x - u.x, enemyUnit.y - u.y) > attackRange) {
+      // Chase the acquired foe directly (not via hex waypoints) until in range.
+      const dx = enemyUnit.x - u.x;
+      const dy = enemyUnit.y - u.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const spd = def.speed * UNIT_SPEED_MULT * (u.speedBuffTimer > 0 ? 1.25 : 1);
+      const step = Math.min(spd * dt, dist - def.range * 0.8);
+      if (step > 0) {
+        const nx = u.x + (dx / dist) * step;
+        const ny = u.y + (dy / dist) * step;
+        if (findNearestTileKey(nx, ny, ctx.tiles, 0.96)) {
+          u.x = nx;
+          u.y = ny;
+        }
+      }
+      u.isMoving = true;
+      const chaseAng = Math.atan2(dy, dx);
+      u.hullAngle = steerAngle(u.hullAngle, chaseAng, 8.5 * dt);
+      u.aimAngle = steerAngle(u.aimAngle, chaseAng, 9.5 * dt);
+      u.walkPhase += dt * (6.2 + spd * 5.8);
+      u.facing = u.owner === 'player'
+        ? Math.sin(u.hullAngle) <= 0.28 ? -1 : 1
+        : Math.sin(u.hullAngle) >= -0.28 ? 1 : -1;
+      continue;
+    }
 
     if (enemyUnit) {
       u.isMoving = false;
@@ -447,7 +478,7 @@ function advanceUnitAndPaint(
   const distSq = dx * dx + dy * dy;
   if (distSq > 0.0025) {
     const dist = Math.sqrt(distSq);
-    const spd = def.speed * (u.speedBuffTimer > 0 ? 1.25 : 1);
+    const spd = def.speed * UNIT_SPEED_MULT * (u.speedBuffTimer > 0 ? 1.25 : 1);
     const nx = u.x + (dx / dist) * spd * dt;
     const ny = u.y + (dy / dist) * spd * dt;
 

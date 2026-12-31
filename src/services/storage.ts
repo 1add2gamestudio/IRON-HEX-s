@@ -69,7 +69,7 @@ export function createDefaultSave(now = Date.now()): SaveData {
     dailyShopPurchasedIds: [],
     settings: {
       sfxVolume: 0.65,
-      bgmVolume: 0.4,
+      bgmVolume: 0.85,
       muted: false,
       hapticsEnabled: true,
       audioTheme: 'foundry',
@@ -122,6 +122,8 @@ export function loadSave(): SaveData {
     const mergedSettings = {
       ...base.settings,
       ...(restParsed.settings ?? {}),
+      // Music was inaudible at the old 0.4 default on phone speakers; lift saved values.
+      bgmVolume: Math.max(0.85, restParsed.settings?.bgmVolume ?? 0),
       audioTheme: 'foundry' as const,
       groundStyle: 'v4' as const,
     };

@@ -7,6 +7,7 @@ import UIKit
 // AdsBootstrap guards on ATT status + a pending flag, so no double prompt.
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidBecomeActive(_ scene: UIScene) {
+        AppDelegate.configureAudioSession()
         AdsBootstrap.handleDidBecomeActive()
     }
 }

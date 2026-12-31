@@ -157,7 +157,7 @@ export function findMarchGoal(
         const deepInOurHalf = u.owner === 'player' ? e.y >= 2.2 : e.y <= -2.2;
         if (distToKeep <= 8.8 || deepInOurHalf) {
           const distToUnit = Math.hypot(e.x - u.x, e.y - u.y);
-          if (distToUnit <= 12.5) {
+          if (distToUnit <= 6.0) {
             const score = distToKeep * 0.65 + distToUnit * 0.55;
             if (score < urgentScore) {
               urgentScore = score;
@@ -175,10 +175,11 @@ export function findMarchGoal(
       }
     }
 
-    // 2b. Wide battlefield interception (9.5 world units) favoring nearby & deeper-pushing foes
+    // 2b. Local aggro interception only: units engage foes near their path instead of
+    // chasing targets across the whole map (which read as unnatural target switching)
     let bestEnemy: UnitEntity | null = null;
     let bestEnemyScore = Infinity;
-    const maxInterceptDist = 9.5;
+    const maxInterceptDist = 3.2;
     for (let i = 0; i < allUnits.length; i++) {
       const e = allUnits[i];
       if (e.dead || e.owner === u.owner) continue;
