@@ -149,8 +149,8 @@ export default function App() {
 
   // Rewarded ad: grant ONLY when the SDK reports the reward earned.
   // Web/dev fallback keeps the simulated overlay so flows stay testable.
-  const runSimulatedAd = (onGrant: () => void) => {
-    if (!FEATURES.ENABLE_ADS || adBusy) return;
+  const runSimulatedAd = (onGrant: () => void, onFail?: () => void) => {
+    if (!FEATURES.ENABLE_ADS || adBusy) { onFail?.(); return; }
     if (!isNativeAdsAvailable()) {
       setPendingAd(() => () => {
         setPendingAd(null);
@@ -163,7 +163,7 @@ export default function App() {
     void showNativeRewarded().then(({ rewarded }) => {
       setAdBusy(false);
       if (rewarded) onGrant();
-      else flashToast(copy.monetization.adUnavailable);
+      else { flashToast(copy.monetization.adUnavailable); onFail?.(); }
     });
   };
 
@@ -236,9 +236,10 @@ export default function App() {
               actions.updateSave((s) => ({ ...s, tutorialCompleted: true, tutorialSkipped: true }))
             }
             onBattleFinished={actions.settleBattle}
-            onDoubleRewardAd={(bonus, onComplete) => {
+            onDoubleRewardAd={(bonus, onComplete, onSettled) => {
               if (doubleRewardRemainingToday() <= 0) {
                 flashToast(copy.monetization.doubleRewardDailyCap);
+                onSettled();
                 return;
               }
               runSimulatedAd(() => {
@@ -249,7 +250,16 @@ export default function App() {
                   crystals: s.crystals + bonus.crystals,
                 }));
                 onComplete();
-              });
+                onSettled();
+              }, onSettled);
+            }}
+            onRetryWithAdGold={(onSettled) => {
+              const stageId = activeBattle?.stageId ?? activeStage.id;
+              runSimulatedAd(() => {
+                setBonusStartGold(0);
+                startBattleSession(stageId, 60, false);
+                onSettled();
+              }, onSettled);
             }}
             onExit={handleExitBattle}
           />

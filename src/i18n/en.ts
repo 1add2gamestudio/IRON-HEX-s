@@ -73,6 +73,8 @@ export interface GameCopy {
       upgrade: string;
     };
     doubleRewardAd: string;
+    claimReward: string;
+    retryWithAdGold: string;
     doubledTag: string;
     nextStage: string;
     retry: string;
@@ -370,6 +372,8 @@ export const en: GameCopy = {
       upgrade: 'Tip: Upgrade Core & Squad units in Citadel, or smash the Enemy Core directly!',
     },
     doubleRewardAd: 'Watch Ad · 2x Rewards',
+    claimReward: 'Claim Rewards',
+    retryWithAdGold: 'Watch Ad · Retry with +60 Gold',
     doubledTag: '2x Claimed',
     nextStage: 'Next Stage',
     retry: 'Try Again',

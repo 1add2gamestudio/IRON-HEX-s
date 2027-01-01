@@ -89,6 +89,8 @@ export const zh: GameCopy = {
       upgrade: '战败复盘：前往【角色】强化核心与主力小队，或集中高阶兵直捣敌方核心！',
     },
     doubleRewardAd: '看广告，双倍奖励',
+    claimReward: '领取奖励',
+    retryWithAdGold: '看广告再来一次（开局+60金）',
     doubledTag: '已翻倍',
     nextStage: '下一关',
     retry: '再战一局',

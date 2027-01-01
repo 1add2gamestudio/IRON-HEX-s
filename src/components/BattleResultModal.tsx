@@ -29,7 +29,8 @@ interface BattleResultModalProps {
   currentCrystals?: number;
   doubled: boolean;
   lockToLobbyGuide?: boolean;
-  onDoubleReward: () => void;
+  onDoubleReward: (onSettled: () => void) => void;
+  onRetryWithAdGold: (onSettled: () => void) => void;
   onExit: (action: 'lobby' | 'next' | 'retry') => void;
 }
 
@@ -42,9 +43,11 @@ export function BattleResultModal({
   doubled,
   lockToLobbyGuide = false,
   onDoubleReward,
+  onRetryWithAdGold,
   onExit,
 }: BattleResultModalProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [adPending, setAdPending] = useState(false);
 
   const cg = resolveBattleCgTier(snap);
   const cgImageUrl = CG_IMAGES[cg.tier];
@@ -84,6 +87,7 @@ export function BattleResultModal({
           : copy.battle.defeatTips.upgrade;
 
   const triggerExit = (action: 'lobby' | 'next' | 'retry') => {
+    if (adPending) return;
     audioEngine.play('click');
     hapticsEngine.trigger('light');
     onExit(action);
@@ -229,14 +233,32 @@ export function BattleResultModal({
           doubleRewardRemainingToday() > 0 && (
           <button
             type="button"
+            disabled={adPending}
             onClick={() => {
               audioEngine.play('click');
-              onDoubleReward();
+              setAdPending(true);
+              onDoubleReward(() => setAdPending(false));
             }}
             className="comic-btn-steel w-full py-2.5 text-xs font-extrabold text-amber-200 cursor-pointer"
           >
             {copy.battle.doubleRewardAd} (+{result.coinsEarned}
             {result.crystalsEarned > 0 ? ` / +${result.crystalsEarned} ◆` : ''})
+          </button>
+        )}
+
+        {/* Defeat: watch ad to retry same stage with +60 starting gold */}
+        {FEATURES.ENABLE_ADS && !lockToLobbyGuide && !cg.isVictory && (
+          <button
+            type="button"
+            disabled={adPending}
+            onClick={() => {
+              audioEngine.play('click');
+              setAdPending(true);
+              onRetryWithAdGold(() => setAdPending(false));
+            }}
+            className="comic-btn-steel w-full py-2.5 text-xs font-extrabold text-amber-200 cursor-pointer disabled:opacity-60"
+          >
+            {copy.battle.retryWithAdGold}
           </button>
         )}
 
@@ -269,7 +291,7 @@ export function BattleResultModal({
               onClick={() => triggerExit('next')}
               className="comic-btn-hazard w-full px-4 py-3 font-display font-black text-base tracking-wider cursor-pointer"
             >
-              {copy.battle.nextStage}
+              {copy.battle.claimReward} · {copy.battle.nextStage}
             </button>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -295,14 +317,14 @@ export function BattleResultModal({
               onClick={() => triggerExit('lobby')}
               className="comic-btn-steel py-3 font-extrabold text-xs cursor-pointer"
             >
-              {copy.battle.backLobby}
+              {result.won ? copy.battle.claimReward : copy.battle.backLobby}
             </button>
             <button
               type="button"
               onClick={() => triggerExit('retry')}
               className="comic-btn-hazard px-4 py-3 font-extrabold text-xs cursor-pointer"
             >
-              {copy.battle.retry}
+              {result.won ? copy.battle.replayStage : copy.battle.retry}
             </button>
           </div>
         )}
